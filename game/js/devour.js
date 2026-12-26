@@ -116,9 +116,9 @@ AV.refreshGates = (g, audio, floater) => {
     if (!g.unlockedGates.has(gate.biome) && AV.totalPower(g.player) >= gate.need) {
       g.unlockedGates.add(gate.biome);
       if (g.stats.chopped > 0) {
-        g.toast = { title: `⛩ ${gate.name} 开了`, sub: `⚡${AV.totalPower(g.player)}/${gate.need} · 走吧`, t: 0 };
+        g.toast = { title: `⛩ ${gate.name} OPEN`, sub: `⚡${AV.totalPower(g.player)}/${gate.need} · go!`, t: 0 };
         if (audio && audio.gate) audio.gate();
-        if (floater) floater(g, g.player.x, g.player.y - 150, '🔓 开了!', '#7be495', true);
+        if (floater) floater(g, g.player.x, g.player.y - 150, '🔓 OPEN!', '#7be495', true);
       }
     }
   }

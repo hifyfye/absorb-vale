@@ -65,10 +65,10 @@ them pays 15 permanent rewards — gear, region-attuned weapons and skills.
   reach and thorns all grow per form
 - **Target-time plan + danger heat** — region targets ⏱3/5/7/10/14m
   (cumulative 39m), quest ETAs sum to 39m, map/minimap/boss plates
-  heat-tinted 🟢可打 🟡勉强 🔴危险 ⚫远超 by recommended vs your power;
+  heat-tinted 🟢SAFE 🟡FAIR 🔴DANGEROUS ⚫DEADLY by recommended vs your power;
   each region prefers a weapon type (+10%) and has its own fog/light
-- **Weapon types + growth slopes** — 🔨钝 x1.30 slow / 🪓斩 x1.00 /
-  🎯刺 x0.78 fast; quality slope ▲0.3/1.05/3.6/12 flat damage per
+- **Weapon types + growth slopes** — 🔨SMASH x1.30 slow / 🪓CUT x1.00 /
+  🎯PIERCE x0.78 fast; quality slope ▲0.3/1.05/3.6/12 flat damage per
   level (1:3.5:12:40) on every slot; bag DPS split by type
 - **True 3D (WebGL)** — Three.js r160 vendored in game/vendor/ (MIT),
   OrthographicCamera god view, shadow-mapped directional sun with fog and

@@ -125,7 +125,7 @@ const modelTemplates = {}; let modelsReady = false, heroMixer = null, heroAction
 const MODEL_FOR = { oak:'oak', deadtree:'deadtree', pine:'pine', stone:'rock', ore:'ore_mineral',
   crystal:'crystal', iceshard:'iceshard', shroom:'mushroom', herb:'herb', cactus:'cactus', clover:'clover',
   boar:'boar', wolf:'wolf', frostwolf:'frostwolf', marshbeast:'marshbeast', imp:'imp' };
-// 15 位地区首领（AV.BOSSES 的 id）各有独立造型，不再共用一条染色巨龙
+// 15 regional bosses, each with its own model
 const BOSS_MODEL = {
   'meadow-elite':'boar', 'meadow-boss':'triceratops', 'meadow-lord':'stegosaurus',
   'pine-elite':'wolf', 'pine-boss':'fox', 'pine-lord':'deer',
@@ -153,7 +153,7 @@ function modelNameFor(e) {
   if (k === 'stone') return b === 'frost' ? 'rock_snow' : (b === 'meadow' || b === 'marsh') ? 'rock_moss' : 'rock';
   return MODEL_FOR[k] || null;
 }
-// SkeletonUtils.clone 精简版：蒙皮骨骼模型必须按骨骼映射克隆，否则多只会共用一条骨架
+// SkeletonUtils.clone lite: skinned models must clone by bone map
 function cloneSkinned(source) {
   const sourceLookup = new Map(), cloneLookup = new Map();
   const clone = source.clone(true);
@@ -184,7 +184,7 @@ function cloneModel(name, tint) {
     if (o.material && o.material.color) {
       o.material = o.material.clone(); const m = o.material;
       if (m.metalness !== undefined) { m.metalness = 0; m.roughness = 0.85; }
-      if (!m.map) m.color.multiplyScalar(1.35); // Quaternius 无贴图材质反照率偏暗，提亮以匹配场景光照
+      if (!m.map) m.color.multiplyScalar(1.35); // brighten untextured Quaternius materials to match scene light
       if (tint) { m.color.lerp(new THREE.Color(tint), 0.5); if (m.emissive) m.emissive.set(tint).multiplyScalar(0.12); }
     } } });
   const clips = t.animations || [];
@@ -198,7 +198,7 @@ function cloneModel(name, tint) {
   }
   return wrap;
 }
-// 把静态 GLB（树/石/草/灌木）烘焙成带顶点色的单个 BufferGeometry，供 InstancedMesh 合批
+// bake static GLBs into one vertex-colored geometry for InstancedMesh
 const _avgColCache = new WeakMap();
 function _texAvgColor(map) {
   if (!map || !map.image) return null;
@@ -1066,7 +1066,7 @@ const KC = (() => {
 
 
 function* buildScene(g) {
-  if (window.AV_MODELS) { window.__load && window.__load(0.03, '📦 加载模型资源…'); while (!modelsReady) yield; }
+  if (window.AV_MODELS) { window.__load && window.__load(0.03, '📦 Loading models…'); while (!modelsReady) yield; }
   scene = new THREE.Scene();
   scene.fog = new THREE.Fog(0xcfe8ff, 260, 1600); // near enough to haze the far ranges, far enough to keep gameplay crisp
   hemi = new THREE.HemisphereLight(0xcfe6ff, 0x5a7d4a, 0.85); scene.add(hemi);
@@ -1330,7 +1330,7 @@ function* buildScene(g) {
       }
     }
     const dummy2 = new THREE.Object3D(), col = new THREE.Color();
-    // 真实树木/岩石/草丛模型 InstancedMesh：按生物群系分配品种（橡树 / 松树 / 雪松 / 枯树）
+    // instanced trees/rocks/grass by biome (oak/pine/cedar/dead)
     const baked = {};
     const geoOf = n => { if (!(n in baked)) baked[n] = bakedGeometry(n); return baked[n]; };
     const instMat = new THREE.MeshLambertMaterial({ color: '#ffffff', vertexColors: true });
@@ -2130,7 +2130,7 @@ AV.drawWorld = (ctx, g, view) => {
       const r=buildGen.next(); buildStep++;
       if(r.done){buildGen=null;applyQuality();break;}
     }
-    if(buildGen){ g.loading=true; const pr=Math.min(.95,.08+buildStep/28); window.__load&&window.__load(pr,'🌿 种树中… '+Math.round(pr*100)+'%');
+    if(buildGen){ g.loading=true; const pr=Math.min(.95,.08+buildStep/28); window.__load&&window.__load(pr,'🌿 Planting trees… '+Math.round(pr*100)+'%');
       ctx.fillStyle='#20301f';ctx.fillRect(0,0,view.w,view.h); return; }
     g.loading=false; window.__load&&window.__load(1,'Ready'); const L=document.getElementById('loading'); if(L)L.style.display='none';
   }
@@ -2152,7 +2152,7 @@ AV.drawWorld = (ctx, g, view) => {
   const p = g.player, cam = g.cam;
   const portrait = view.w < view.h;
   const isMenu = g.screen === 'menu';
-  const pitch = isMenu ? 0.12 : (portrait ? 1.02 : 1.0472);
+  const pitch = isMenu ? 0.12 : (cam.pitchOverride ?? (portrait ? 1.02 : 1.0472));
   const yaw = isMenu ? 0 : (cam.yaw || 0);
   const fov = isMenu ? 42 : 50;
   camera.fov = fov; camera.aspect = view.w / Math.max(1, view.h);
@@ -2291,7 +2291,7 @@ AV.drawWorld = (ctx, g, view) => {
       m.rotation.y = mv > 4 ? -Math.atan2(e.vy, e.vx) : m.rotation.y;
       const b = m.userData.beast;
       if (b && b.userData.mixer) {
-        // GLB 骨骼动画：idle / walk / run / attack（撕咬触发 attack，0.6s 后自动回落）
+        // GLB skeletal anim: idle/walk/run/attack
         const acts = b.userData.actions || {};
         const bc = e.biteCd || 0;
         if (b.userData.lastBite !== undefined && bc > b.userData.lastBite + 0.05) b.userData.biteAt = g.time;

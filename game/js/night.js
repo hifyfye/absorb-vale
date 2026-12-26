@@ -5,20 +5,20 @@
 // The clock: one full day is 240 seconds. dayT 0.25 = 06:00 dawn,
 // 0.5 = noon, 0.75 = 18:00 dusk, 0 = midnight. Daytime beasts behave
 // exactly as before; at night (18:43-05:17) every region changes:
-//   meadow 平原 FRENZY  — beasts狂暴: +60% bite, +25% speed, aggro and
+//   meadow Meadow FRENZY  — beasts frenzy: +60% bite, +25% speed, aggro and
 //                          roaming leash roughly double, +50% absorb gain
-//   pine   松林 NIGHT HUNT — wolves +35% speed, +45% aggro, +50% gain
-//   marsh  沼泽 GLOWTIDE — beasts sluggish (-20% speed), glow harvest
+//   pine   Pinewood NIGHT HUNT — wolves +35% speed, +45% aggro, +50% gain
+//   marsh  Marsh GLOWTIDE — beasts sluggish (-20% speed), glow harvest
 //                          (shroom/crystal/herb) pays double
-//   frost  雪山 AURORA   — beasts +35% bite, crystal/ice pays double
-//   ember  熔岩 EMBER SURGE — imps +45% bite, ore/ember-tree pays x1.75
+//   frost  Frostmere AURORA   — beasts +35% bite, crystal/ice pays double
+//   ember  Ember EMBER SURGE — imps +45% bite, ore/ember-tree pays x1.75
 // Each nightfall every region whose night weapon is still unclaimed rolls
 // its chance (30-50%); one success spawns a Night Warden side quest —
 // kill it before dawn to take its stronger weapon. Dawn despawns it.
 //
-// Weapon quality 白/蓝/紫/金 is real damage: white x1.00, blue x1.12,
+// Weapon quality WHITE/BLUE/PURPLE/GOLD is real damage: white x1.00, blue x1.12,
 // purple x1.28, gold x1.50, multiplied with region attunement, weapon
-// type (🔨钝/🪓斩/🎯刺) and the rarity growth slope per level
+// type (🔨SMASH/🪓CUT/🎯PIERCE) and the rarity growth slope per level
 // (▲0.3/1.05/3.6/12 flat damage, growth.js). Boss weapons climb the
 // tiers by region; night weapons sit one tier above their boss weapon.
 'use strict';
@@ -58,12 +58,12 @@ AV.nightGainMult = (g, e) => {
   return 1;
 };
 
-// ---- Weapon quality tiers 白 / 蓝 / 紫 / 金 ----
+// ---- Weapon quality tiers WHITE / BLUE / PURPLE / GOLD ----
 AV.QUALITY = {
-  white:  { icon: '⬜', label: 'WHITE 白',  color: '#f2f2f2', mult: 1.00 },
-  blue:   { icon: '🟦', label: 'BLUE 蓝',   color: '#5aa9ff', mult: 1.12 },
-  purple: { icon: '🟪', label: 'PURPLE 紫', color: '#c792ff', mult: 1.28 },
-  gold:   { icon: '🟨', label: 'GOLD 金',   color: '#ffd166', mult: 1.50 },
+  white:  { icon: '⬜', label: 'WHITE',  color: '#f2f2f2', mult: 1.00 },
+  blue:   { icon: '🟦', label: 'BLUE',   color: '#5aa9ff', mult: 1.12 },
+  purple: { icon: '🟪', label: 'PURPLE', color: '#c792ff', mult: 1.28 },
+  gold:   { icon: '🟨', label: 'GOLD',   color: '#ffd166', mult: 1.50 },
 };
 // Every weapon in the vale: plain axe, 5 boss weapons, 5 night weapons.
 AV.WEAPONS = {
@@ -147,7 +147,7 @@ AV.endNightQuest = (g, silent) => {
   if (!g.nightQuest) return;
   const e = g.world.entities.find(en => en.id === g.nightQuest.entityId);
   if (e && e.alive) { e.alive = false; e.respawnT = Infinity; e.hooked = false; }
-  if (!silent) g.toast = { title: '☀ 天亮了', sub: '☾ 跑了，明晚再蹲', t: 0 };
+  if (!silent) g.toast = { title: '☀ Dawn', sub: '☾ gone — try again tomorrow night', t: 0 };
   g.nightQuest = null;
 };
 

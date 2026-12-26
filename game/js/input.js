@@ -8,7 +8,7 @@
 AV.createInput = canvas => {
   const input = {
     keys: {}, mouseX: 0, mouseY: 0, mouseDown: false, rightPressed: false, touchHook: false,
-    hookAimHeld: false, hookReleased: false, hookDrag: null, // HOOK按钮周围小圈拖动选方向
+    hookAimHeld: false, hookReleased: false, hookDrag: null, // drag in the small ring around the HOOK button to aim
     pressed: {}, stick: null, touchChop: false, touchMount: false, wheelDelta: 0,
     consume(code) { const v = !!this.pressed[code]; this.pressed[code] = false; return v; },
     axis() {
@@ -63,7 +63,7 @@ AV.createInput = canvas => {
           || AV.touchButtonAt(e.clientX, e.clientY, canvas.clientWidth, canvas.clientHeight) === 'start')) {
       input.pressed.Enter = true; // queued by main while loading
       const lt = document.getElementById('loadtxt');
-      if (lt && window.__game.loading) lt.textContent = '收到，加载完自动进…';
+      if (lt && window.__game.loading) lt.textContent = 'Got it — entering when loaded…';
     }
   });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -105,7 +105,7 @@ AV.createInput = canvas => {
     e.preventDefault();
     for (const t of e.changedTouches) {
       if (touches.get(t.identifier) === 'hook' && input.hookDrag) {
-        // 只在HOOK按钮周围一小圈内拖动：方向=指针方向，距离=抛距
+        // drag only in the small ring around HOOK: direction = pointer, distance = throw range
         const pr=canvas.clientWidth<canvas.clientHeight, R=pr?64:84;
         let dx=t.clientX-input.hookDrag.cx, dy=t.clientY-input.hookDrag.cy;
         const m=Math.hypot(dx,dy);

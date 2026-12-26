@@ -122,7 +122,7 @@ const boot = () => {
       AV.startNightQuest(g, 'frost', true);
       const warden = g.world.entities.find(en => en.nightWarden && en.biome === 'frost');
       if (warden) { warden.x = 4380; warden.y = 900; warden.homeX = warden.x; warden.homeY = warden.y; warden.hp = warden.maxHp * 0.68; }
-      g.toast = { title: '☾ Aurora Warden', sub: '🟨 🌌 Aurora Edge · ☀ 天亮前', t: 0.6 };
+      g.toast = { title: '☾ Aurora Warden', sub: '🟨 🌌 Aurora Edge · ☀ before dawn', t: 0.6 };
       const frostLord = g.world.entities.find(en => en.bossId === 'frost-lord');
       if (frostLord) { frostLord.x = 4460; frostLord.y = 760; frostLord.homeX = frostLord.x; frostLord.homeY = frostLord.y; frostLord.hp = frostLord.maxHp * 0.85; }
       g.hookAim = { x: 4460, y: 760, angle: Math.atan2(760 - p.y, 4460 - p.x),
@@ -133,7 +133,7 @@ const boot = () => {
         const e = g.world.entities.find(en => en.kind === kind && !en.staged);
         if (e) { e.staged = true; e.x = x; e.y = y; e.homeX = x; e.homeY = y; }
       });
-      g.toast = { title: '☾ Aurora Warden', sub: '🟨 🌌 Aurora Edge · ☀ 天亮前', t: 0.6 };
+      g.toast = { title: '☾ Aurora Warden', sub: '🟨 🌌 Aurora Edge · ☀ before dawn', t: 0.6 };
     } else if (name === 'victory') {
       g.screen = 'victory'; g.questIdx = 18; g.dayT = 0.66; g.weather = 'clear';
       p.x = 4450; p.y = 3100; p.aim = -1.4; p.level = 19;
@@ -151,7 +151,13 @@ const boot = () => {
       p.x = 820; p.y = 2565; p.aim = -Math.PI / 2; p.angle = -Math.PI / 2; p.face = 1; p.level = 3;
       g.cam.x = 820; g.cam.y = 2405; g.cam.zoomF = 0.78; g.camSet = true;
       setAttrs({ STR: 22, VIT: 18, SPD: 16, ARM: 20, MAG: 14, LUK: 12 });
-      g.toast = { title: '🗝 骑士装备宝箱 ×8', sub: '散落在营地四周 · 走近开箱', icon: 'chest', t: 0.4 };
+      g.toast = { title: '🗝 Knight gear chests x8', sub: 'scattered around camp · walk up to open', icon: 'chest', t: 0.4 };
+    } else if (name === 'mountain') {
+      // Boundary ranges: hero on the north road, layered ridges behind.
+      g.screen = 'play'; g.questIdx = 4; g.dayT = 0.42; g.weather = 'clear';
+      p.x = 2600; p.y = 920; p.aim = -Math.PI / 2; p.angle = -Math.PI / 2; p.face = 1; p.level = 7;
+      g.cam.x = 2600; g.cam.y = 880; g.cam.zoomF = 0.62; g.cam.pitchOverride = 0.38; g.camSet = true;
+      setAttrs({ STR: 40, VIT: 34, SPD: 30, ARM: 30, MAG: 36, LUK: 22 });
     } else if (name === 'bag' || name === 'bagdetail') {
       g.screen = 'bag'; g.questIdx = 6; g.dayT = 0.45; g.weather = 'clear';
       p.x = 2400; p.y = 1700; p.aim = 0.4; p.level = 9;

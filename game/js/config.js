@@ -150,15 +150,15 @@ AV.COUNTS = '5 REGIONS · 15 BOSSES · ⏱39 MIN · 🔨🪓🎯 TYPES · ⬜�
 
 // ---- BUTCHER HERO STATTYPE & BALANCE TABLES (reverse-engineered reference) ----
 AV.STAT_META = {
-  hp:       { icon: 'heart',  label: '生命上限', color: '#ff6b78' },
-  regen:    { icon: 'regen',  label: '每秒回血', color: '#6cf07a' },
-  cut:      { icon: 'axe',    label: '砍击伤害', color: '#ffd27a' },
-  pierce:   { icon: 'sword',  label: '穿刺伤害', color: '#bfe3ff' },
-  smash:    { icon: 'hammer', label: '钝器伤害', color: '#e2d6ff' },
-  def:      { icon: 'shield', label: '防御',     color: '#8fd0ff' },
-  critCh:   { icon: 'star',   label: '暴击率',   color: '#ffd43b' },
-  lifesteal:{ icon: 'flame',  label: '吸血',     color: '#ff7b9c' },
-  moveSpd:  { icon: 'boot',   label: '移速',     color: '#ffd9a8' },
+  hp:       { icon: 'heart',  label: 'Max HP', color: '#ff6b78' },
+  regen:    { icon: 'regen',  label: 'HP Regen/s', color: '#6cf07a' },
+  cut:      { icon: 'axe',    label: 'Cut Damage', color: '#ffd27a' },
+  pierce:   { icon: 'sword',  label: 'Pierce Damage', color: '#bfe3ff' },
+  smash:    { icon: 'hammer', label: 'Smash Damage', color: '#e2d6ff' },
+  def:      { icon: 'shield', label: 'Defense',     color: '#8fd0ff' },
+  critCh:   { icon: 'star',   label: 'Crit Chance',   color: '#ffd43b' },
+  lifesteal:{ icon: 'flame',  label: 'Lifesteal',     color: '#ff7b9c' },
+  moveSpd:  { icon: 'boot',   label: 'Move Speed',     color: '#ffd9a8' },
 };
 AV.RW_HP   = [5, 12, 28, 65, 150];
 AV.RW_ATK  = [1, 2, 5, 12, 30];
@@ -178,7 +178,7 @@ AV.resFor = (kind, isBoss) => {
   return { cut: 0, pierce: 0, smash: 0 };
 };
 
-// Official reward tiers: 砍什么涨什么 (flat StatRewards)
+// Official reward tiers: chop it, gain it (flat StatRewards)
 AV.makeReward = (kind, beast, isBoss, R, rand) => {
   R = Math.max(0, Math.min(4, R | 0));
   rand = rand === undefined ? Math.random() : rand;
@@ -206,14 +206,14 @@ AV.SPAWN_CAMP = { x: 820, y: 2500 };
 // treasure chests around the spawn camp (moderate size, gold-lit so they
 // read from afar). Walk up to a chest to claim the piece and its attribute.
 AV.KNIGHT_CHESTS = [
-  { id: 'helmet',    name: '骑士头盔', en: 'Plumed Helm',    x: 820,  y: 2175, attr: 'ARM', gain: 6 },
-  { id: 'cuirass',   name: '骑士胸甲', en: 'Steel Cuirass',  x: 1085, y: 2275, attr: 'ARM', gain: 6 },
-  { id: 'sword',     name: '骑士长剑', en: 'Knight Longsword', x: 1185, y: 2520, attr: 'STR', gain: 6 },
-  { id: 'shield',    name: '骑士鸢盾', en: 'Kite Shield',    x: 1060, y: 2765, attr: 'VIT', gain: 6 },
-  { id: 'cape',      name: '酒红披风', en: 'Wine Cape',      x: 820,  y: 2865, attr: 'LUK', gain: 6 },
-  { id: 'boots',     name: '骑士铁鞋', en: 'Iron Greaves',   x: 555,  y: 2765, attr: 'SPD', gain: 6 },
-  { id: 'gauntlets', name: '骑士铁手套', en: 'Steel Gauntlets', x: 475, y: 2500, attr: 'STR', gain: 6 },
-  { id: 'pauldrons', name: '骑士肩甲', en: 'Layered Pauldrons', x: 565, y: 2255, attr: 'MAG', gain: 6 },
+  { id: 'helmet',    name: 'Plumed Helm', en: 'Plumed Helm',    x: 820,  y: 2175, attr: 'ARM', gain: 6 },
+  { id: 'cuirass',   name: 'Steel Cuirass', en: 'Steel Cuirass',  x: 1085, y: 2275, attr: 'ARM', gain: 6 },
+  { id: 'sword',     name: 'Knight Longsword', en: 'Knight Longsword', x: 1185, y: 2520, attr: 'STR', gain: 6 },
+  { id: 'shield',    name: 'Kite Shield', en: 'Kite Shield',    x: 1060, y: 2765, attr: 'VIT', gain: 6 },
+  { id: 'cape',      name: 'Wine Cape', en: 'Wine Cape',      x: 820,  y: 2865, attr: 'LUK', gain: 6 },
+  { id: 'boots',     name: 'Iron Greaves', en: 'Iron Greaves',   x: 555,  y: 2765, attr: 'SPD', gain: 6 },
+  { id: 'gauntlets', name: 'Steel Gauntlets', en: 'Steel Gauntlets', x: 475, y: 2500, attr: 'STR', gain: 6 },
+  { id: 'pauldrons', name: 'Layered Pauldrons', en: 'Layered Pauldrons', x: 565, y: 2255, attr: 'MAG', gain: 6 },
 ];
 AV.HEAL_SPRINGS = [
   { x: 765, y: 2405, r: 56, main: true, name: 'Camp Spring' },

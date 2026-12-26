@@ -8,11 +8,11 @@ chain ETA (⏱ shown on the quest pill and map) both sum to ~39 minutes.
 
 | Region | Clear target | Cumulative | Preferred type | Rec. power (elite) |
 |---|---|---|---|---|
-| Verdant Meadow | ⏱~3m | 3m | 🪓斩 CUT | ⚡55 |
-| Pinewood | ⏱~5m | 8m | 🎯刺 PIERCE | ⚡97 |
-| Sunken Marsh | ⏱~7m | 15m | 🎯刺 PIERCE | ⚡139 |
-| Frostmere | ⏱~10m | 25m | 🪓斩 CUT | ⚡181 |
-| Ember Badlands | ⏱~14m | 39m | 🔨钝 SMASH | ⚡223 |
+| Verdant Meadow | ⏱~3m | 3m | 🪓CUT | ⚡55 |
+| Pinewood | ⏱~5m | 8m | 🎯PIERCE | ⚡97 |
+| Sunken Marsh | ⏱~7m | 15m | 🎯PIERCE | ⚡139 |
+| Frostmere | ⏱~10m | 25m | 🪓CUT | ⚡181 |
+| Ember Badlands | ⏱~14m | 39m | 🔨SMASH | ⚡223 |
 
 Quest ETAs run 0.5m → 6.5m across the chain (dense early, sparse late),
 summing to the same 39m. Each region also has its own fog colour/distance,
@@ -25,10 +25,10 @@ recommended power vs yours the same way:
 
 | Ratio rec / yours | Heat | Meaning |
 |---|---|---|
-| ≤ 0.85 | 🟢 可打 | you outgrow it |
-| ≤ 1.15 | 🟡 勉强 | fair fight |
-| ≤ 1.60 | 🔴 危险 | will hurt |
-| > 1.60 | ⚫ 远超 | not yet |
+| ≤ 0.85 | 🟢 SAFE | you outgrow it |
+| ≤ 1.15 | 🟡 FAIR | fair fight |
+| ≤ 1.60 | 🔴 DANGEROUS | will hurt |
+| > 1.60 | ⚫ DEADLY | not yet |
 
 ## Linear difficulty ladder + fight-length targets
 
@@ -87,7 +87,7 @@ harvestable HP x(1 + 0.20R) — kill speed stays flat as power climbs.
 Beast body scale and overhead rarity ring climb with the rung too
 (common → 🟦 at marsh → 🟪 at ember; elite 🟦 / boss 🟪 / lord 🟨).
 
-## Weapon types 🔨钝 / 🪓斩 / 🎯刺 + rarity growth slope ▲
+## Weapon types 🔨SMASH / 🪓CUT / 🎯PIERCE + rarity growth slope ▲
 
 Per-hit damage spreads smash > cut > pierce; swing speed compensates,
 so DPS stays close but the feel differs. Matching a region's preferred
@@ -96,9 +96,9 @@ The bag splits your DPS by type with big numbers.
 
 | Type | Per hit | Swing cd | DPS x | Weapons |
 |---|---|---|---|---|
-| 🔨 钝 SMASH | x1.30 | x1.18 | 1.10 | Magma / Starfall / Eclipse |
-| 🪓 斩 CUT | x1.00 | x1.00 | 1.00 | Plain / Bramble / Glacier / Moonbell |
-| 🎯 刺 PIERCE | x0.78 | x0.82 | 0.95 | Fang / Venom / Nightfang / Aurora |
+| 🔨 SMASH | x1.30 | x1.18 | 1.10 | Magma / Starfall / Eclipse |
+| 🪓 CUT | x1.00 | x1.00 | 1.00 | Plain / Bramble / Glacier / Moonbell |
+| 🎯 PIERCE | x0.78 | x0.82 | 0.95 | Fang / Venom / Nightfang / Aurora |
 
 Quality is not just a multiplier — it is a growth slope. Each weapon
 level adds flat damage by quality, a 1 : 3.5 : 12 : 40 ladder, shown
@@ -106,10 +106,10 @@ as ▲ on every weapon slot and bag cell:
 
 | Tier | Mult | ▲ slope / Lv | Lv10 bonus | Boss weapon | Night weapon |
 |---|---|---|---|---|---|
-| ⬜ White 白 | x1.00 | ▲0.3 | +2.7 | Bramble Axe | — |
-| 🟦 Blue 蓝 | x1.12 | ▲1.05 | +9.45 | Wolf Fang Hook, Venom Reaver | Starfall Axe |
-| 🟪 Purple 紫 | x1.28 | ▲3.6 | +32.4 | Glacier Edge | Nightfang Hook, Moonbell Reaver |
-| 🟨 Gold 金 | x1.50 | ▲12 | +108 | Magma Cleaver | Aurora Edge, Eclipse Cleaver |
+| ⬜ White | x1.00 | ▲0.3 | +2.7 | Bramble Axe | — |
+| 🟦 Blue | x1.12 | ▲1.05 | +9.45 | Wolf Fang Hook, Venom Reaver | Starfall Axe |
+| 🟪 Purple | x1.28 | ▲3.6 | +32.4 | Glacier Edge | Nightfang Hook, Moonbell Reaver |
+| 🟨 Gold | x1.50 | ▲12 | +108 | Magma Cleaver | Aurora Edge, Eclipse Cleaver |
 
 Auto-equip scores quality x attunement x type preference x growth so
 far, so a levelled blue can outrank a fresh purple in its home region.
@@ -189,7 +189,7 @@ Daytime beasts use the base numbers above, unchanged. At night:
 
 | Region | Rule | Bite | Speed | Aggro | Leash/roam | Gain |
 |---|---|---|---|---|---|---|
-| Meadow 平原 | 🔥 FRENZY 狂暴 | x1.60 | x1.25 | x1.70 | x2.00 | beast x1.5 |
+| Meadow Meadow | 🔥 FRENZY FRENZY | x1.60 | x1.25 | x1.70 | x2.00 | beast x1.5 |
 | Pinewood | 🌙 NIGHT HUNT | x1.15 | x1.35 | x1.45 | x1.50 | beast x1.5 |
 | Marsh | ✨ GLOWTIDE | x0.90 | x0.80 | x0.90 | x1.00 | beast x1.25, shroom/crystal/herb x2 |
 | Frostmere | 🌌 AURORA FROST | x1.35 | x1.10 | x1.30 | x1.30 | beast x1.5, crystal/ice x2 |

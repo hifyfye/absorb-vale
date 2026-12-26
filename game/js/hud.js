@@ -432,20 +432,20 @@ AV.drawStatsOverlay = (ctx, g, view) => {
   ctx.moveTo(xBtn - 5, yBtn - 5); ctx.lineTo(xBtn + 5, yBtn + 5); ctx.moveTo(xBtn + 5, yBtn - 5); ctx.lineTo(xBtn - 5, yBtn + 5); ctx.stroke();
 
   const rowsL = [
-    ['heart', '生命上限', String(AV.maxHp(p))],
-    ['regen', '每秒回血', AV.statRegen(p).toFixed(1)],
-    ['axe', '砍击伤害 (Flat)', String(st.cut)],
-    ['sword', '穿刺伤害 (Flat)', String(st.pierce)],
-    ['hammer', '钝器伤害 (Flat)', String(st.smash)],
-    ['shield', '三系防御', `${st.defCut}/${st.defPierce}/${st.defSmash}`],
+    ['heart', 'Max HP', String(AV.maxHp(p))],
+    ['regen', 'HP Regen/s', AV.statRegen(p).toFixed(1)],
+    ['axe', 'Cut Damage (Flat)', String(st.cut)],
+    ['sword', 'Pierce Damage (Flat)', String(st.pierce)],
+    ['hammer', 'Smash Damage (Flat)', String(st.smash)],
+    ['shield', 'Defense (3 types)', `${st.defCut}/${st.defPierce}/${st.defSmash}`],
   ];
   const rowsR = [
-    ['star', '暴击率', st.critCh + '%'],
-    ['flame', '暴击伤害', st.critDmg + '%'],
-    ['heart', '固定吸血', String(st.lifesteal)],
-    ['shield', '闪避率', st.evasion + '%'],
-    ['boot', '移动速度', String(Math.round(AV.moveSpeed(p)))],
-    ['pin', '基础攻击距离', String(Math.round(AV.playerReach(p)))],
+    ['star', 'Crit Chance', st.critCh + '%'],
+    ['flame', 'Crit Damage', st.critDmg + '%'],
+    ['heart', 'Flat Lifesteal', String(st.lifesteal)],
+    ['shield', 'Evasion', st.evasion + '%'],
+    ['boot', 'Move Speed', String(Math.round(AV.moveSpeed(p)))],
+    ['pin', 'Base Reach', String(Math.round(AV.playerReach(p)))],
   ];
   const colW = (cw - 56) / 2, x0 = cx + 22, yStart = cy + 58, rowH = 31;
   const drawRows = (rows, x) => rows.forEach((r, i) => {
@@ -459,7 +459,7 @@ AV.drawStatsOverlay = (ctx, g, view) => {
 
   // 4 orbit slots summary cards
   const sy = yStart + 6 * rowH + 8;
-  text(ctx, '环绕武器槽（各自独立冷却 · 自动单体攻击）', x0 + 2, sy + 6, 13, '#ffd98a', 'left', 900);
+  text(ctx, 'Orbit weapon slots (own cooldowns · auto single-target)', x0 + 2, sy + 6, 13, '#ffd98a', 'left', 900);
   const cardW = (cw - 44 - 18) / 4, cardH = 88, cardY = sy + 18;
   for (let i = 0; i < 4; i++) {
     const kx = x0 + i * (cardW + 6);
@@ -472,16 +472,16 @@ AV.drawStatsOverlay = (ctx, g, view) => {
       const dmg = Math.round(AV.weaponBaseDmg(p, wid));
       const cd = AV.weaponCdBase(p, wid).toFixed(2);
       text(ctx, wd.name.slice(0, 12), kx + cardW / 2, cardY + 50, 10.5, '#ffffff', 'center', 800);
-      text(ctx, `${dmg}伤 · ${cd}s`, kx + cardW / 2, cardY + 68, 10, '#ffe3a3', 'center', 700);
+      text(ctx, `${dmg}dmg · ${cd}s`, kx + cardW / 2, cardY + 68, 10, '#ffe3a3', 'center', 700);
     } else {
       AV.drawBhIcon(ctx, 'lock', kx + cardW / 2, cardY + 26, 24);
-      text(ctx, `砍 ${AV.SLOT_UNLOCK_KILLS[i]} 解锁`, kx + cardW / 2, cardY + 64, 11, '#d8cab8', 'center', 700);
+      text(ctx, `Chop ${AV.SLOT_UNLOCK_KILLS[i]} to unlock`, kx + cardW / 2, cardY + 64, 11, '#d8cab8', 'center', 700);
     }
   }
-  text(ctx, '克制弱点（绿/小武器图标）时：该武器攻击距离 ×3、攻速 ×2.5', w / 2, cardY + cardH + 22, 12.5, '#9ef59a', 'center', 800);
+  text(ctx, 'On weakness counter: reach x3, attack speed x2.5', w / 2, cardY + cardH + 22, 12.5, '#9ef59a', 'center', 800);
   const q = AV.QUESTS && AV.QUESTS[g.questIdx];
-  if (q) text(ctx, `当前任务 (${g.questIdx + 1}/${AV.QUESTS.length})：${q.text || ''}`, w / 2, cardY + cardH + 46, 12, '#f4eadb', 'center', 700);
-  text(ctx, 'WASD / 左键全图拖动移动 · 靠近敌人自动挥砍 · 按 C 或 Esc 关闭', w / 2, cy + ch - 16, 11, '#bfb09e', 'center', 600);
+  if (q) text(ctx, `Quest (${g.questIdx + 1}/${AV.QUESTS.length})：${q.text || ''}`, w / 2, cardY + cardH + 46, 12, '#f4eadb', 'center', 700);
+  text(ctx, 'WASD / drag to move · auto-attack up close · C or Esc to close', w / 2, cy + ch - 16, 11, '#bfb09e', 'center', 600);
   ctx.restore();
 };;
 AV.drawHudPortrait = AV.drawHud;
@@ -508,7 +508,7 @@ AV.drawMapInto = (ctx, g, x, y, mw, mh, labelled, circle) => {
     ctx.fillRect(x + b.x0 * sx, y + b.y0 * sy, (b.x1 - b.x0) * sx, (b.y1 - b.y0) * sy);
   }
   // Danger heat wash: each region tinted by recommended vs your power
-  // (🟢可打 🟡勉强 🔴危险 ⚫远超), meadow first, then the four others.
+  // (🟢SAFE 🟡FAIR 🔴DANGEROUS ⚫DEADLY), meadow first, then the four others.
   for (const b of [AV.BIOMES[4], ...AV.BIOMES.slice(0, 4)]) {
     const danger = AV.dangerFor(AV.regionRecPower(b.id), AV.totalPower(g.player));
     ctx.globalAlpha = danger.id === 'deadly' ? 0.38 : labelled ? 0.18 : 0.16;
@@ -617,7 +617,7 @@ AV.drawMapInto = (ctx, g, x, y, mw, mh, labelled, circle) => {
       const ent = g.world.entities.find(e => e.bossId === boss.id);
       const dead = ent && !ent.alive;
       const label = dead && isFinite(ent.respawnT)
-        ? `${boss.name} ⚡充能 ${Math.floor(Math.max(0, ent.respawnT) / 60)}:${String(Math.max(0, Math.ceil(ent.respawnT)) % 60).padStart(2, '0')}`
+        ? `${boss.name} ⚡charging ${Math.floor(Math.max(0, ent.respawnT) / 60)}:${String(Math.max(0, Math.ceil(ent.respawnT)) % 60).padStart(2, '0')}`
         : `${boss.name} ⚡${boss.recommendedPower}` + (boss.oneTime ? ' ·1×' : ' ·↻');
       const lx = Math.max(x + 104, Math.min(x + mw - 104, x + boss.x * sx));
       ctx.strokeText(label, lx, y + boss.y * sy + 30);
@@ -727,11 +727,11 @@ AV.drawMenu = (ctx, g, view) => {
   ctx.moveTo(w / 2, yAfterTitle - 6); ctx.lineTo(w / 2 + 6, yAfterTitle); ctx.lineTo(w / 2, yAfterTitle + 6); ctx.lineTo(w / 2 - 6, yAfterTitle); ctx.closePath(); ctx.fill();
   ctx.restore();
 
-  text(ctx, '吞噬万物 · 进化成神', w / 2, yAfterTitle + (pr ? 34 : 42), tagSize, '#f6ecd6', 'center', 900);
+  text(ctx, 'DEVOUR EVERYTHING · EVOLVE', w / 2, yAfterTitle + (pr ? 34 : 42), tagSize, '#f6ecd6', 'center', 900);
 
   // CTA button
   const B = AV.menuButton(view);
-  text(ctx, '15 首领  ·  5 大区域  ·  12 地标  ·  18 任务', w / 2, B.y - B.h / 2 - (pr ? 20 : 24), pr ? 12.5 : 15, 'rgba(255,224,150,.92)', 'center', 800);
+  text(ctx, '15 BOSSES · 5 REGIONS · 12 LANDMARKS · 18 QUESTS', w / 2, B.y - B.h / 2 - (pr ? 20 : 24), pr ? 12.5 : 15, 'rgba(255,224,150,.92)', 'center', 800);
   const pulse = 1 + Math.sin(t * 3.2) * 0.022;
   ctx.save(); ctx.translate(B.x, B.y); ctx.scale(pulse, pulse);
   ctx.save();
@@ -746,15 +746,15 @@ AV.drawMenu = (ctx, g, view) => {
   ctx.strokeStyle = 'rgba(255,248,220,.8)'; ctx.lineWidth = 2; AV.rr(ctx, -B.w / 2 + 8, -B.h / 2 + 8, B.w - 16, B.h - 16, B.h / 2 - 8); ctx.stroke();
   const fs = Math.round(B.h * 0.40);
   ctx.font = '900 ' + fs + 'px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = 'rgba(255,255,255,.42)'; ctx.fillText('开始游戏', 0, fs * 0.38 + 1.5);
-  ctx.fillStyle = '#2a1707'; ctx.fillText('开始游戏', 0, fs * 0.38);
-  const tw = ctx.measureText('开始游戏').width;
+  ctx.fillStyle = 'rgba(255,255,255,.42)'; ctx.fillText('START GAME', 0, fs * 0.38 + 1.5);
+  ctx.fillStyle = '#2a1707'; ctx.fillText('START GAME', 0, fs * 0.38);
+  const tw = ctx.measureText('START GAME').width;
   const px0 = -tw / 2 - fs * 0.66;
   ctx.fillStyle = '#2a1707'; ctx.beginPath();
   ctx.moveTo(px0 - fs * 0.16, -fs * 0.34); ctx.lineTo(px0 + fs * 0.42, 0.02 * fs); ctx.lineTo(px0 - fs * 0.16, fs * 0.34); ctx.closePath(); ctx.fill();
   ctx.restore();
-  text(ctx, pr ? '点击开始 · 进入世界' : '点击按钮 或 按 Enter 开始', w / 2, B.y + B.h / 2 + (pr ? 26 : 25), pr ? 13 : 14, 'rgba(255,255,255,.78)', 'center', 800);
-  if (!short) text(ctx, pr ? '拖动屏幕移动 · 右侧按键攻击' : 'WASD / 全图拖动移动 · 靠近自动挥砍 · 泉水回血',
+  text(ctx, pr ? 'Tap to start · enter the world' : 'Click the button or press Enter', w / 2, B.y + B.h / 2 + (pr ? 26 : 25), pr ? 13 : 14, 'rgba(255,255,255,.78)', 'center', 800);
+  if (!short) text(ctx, pr ? 'Drag to move · right-side buttons attack' : 'WASD / drag to move · auto-attack up close · springs heal',
     w / 2, h - (pr ? 24 : 22), pr ? 12 : 13, 'rgba(255,255,255,.58)', 'center', 700);
 };
 AV.drawMapScreen = (ctx, g, view) => {
@@ -766,7 +766,7 @@ AV.drawMapScreen = (ctx, g, view) => {
   AV.drawMapInto(ctx, g, w / 2 - mw / 2, 84, mw, mh, true);
   const q = AV.QUESTS[g.questIdx];
   if (q) text(ctx, `★ QUEST ${g.questIdx + 1}/18 ⏱~${q.etaMin}m — ${q.text}`, w / 2, 84 + mh + 46, 22, '#ffffff', 'center', 800);
-  text(ctx, 'M/ESC ✕ · 🟢可打 🟡勉强 🔴危险 ⚫远超 · ☠ boss · ♛ claimed · ☾ warden',
+  text(ctx, 'M/ESC ✕ · 🟢SAFE 🟡FAIR 🔴DANGEROUS ⚫DEADLY · ☠ boss · ♛ claimed · ☾ warden',
     w / 2, 84 + mh + 80, 17, 'rgba(255,255,255,0.75)', 'center', 700);
 };
 
@@ -829,9 +829,9 @@ AV.fishBtn=(view)=>{ const L=AV.uiLayout(view);
   return {x:L.chop.x-(view.w<view.h?6:14), y:L.chop.y-L.chop.r-58, r:view.w<view.h?38:44}; };
 AV.drawTouch = (ctx, g, view) => { return; };;
 
-// Backpack: reference two-part screen. Top dark band = 属性 with huge
+// Backpack: reference two-part screen. Top dark band = stats with huge
 // DPS/HP/REGEN + 3x2 type cells; bottom brown sheet = tabs, weapon grid,
-// 已装备 slot bar. The ⓘ button swaps the sheet for attribute detail rows.
+// Equipped slot bar. The info button swaps the sheet for attribute detail rows.
 AV.bagLayout=view=>{ const {w,h}=view, pr=w<h;
   const sheetY=pr?h*0.44:h*0.40;
   return { pr, sheetY, sheetH:h-sheetY,
@@ -842,7 +842,7 @@ AV.drawBag = (ctx, g, view) => {
   const {w,h}=view, p=g.player, B=AV.bagLayout(view), pr=B.pr;
   ctx.fillStyle='rgba(10,14,24,.66)'; ctx.fillRect(0,0,w,B.sheetY+8);
   // --- top stats band ---
-  text(ctx,'属性',w/2,pr?44:48,pr?30:34,'#ffd9a0','center',900);
+  text(ctx,'STATS',w/2,pr?44:48,pr?30:34,'#ffd9a0','center',900);
   iconBtn(ctx,B.info.x,B.info.y,B.info.r,'ℹ️','#2f9be8');
   const dps=AV.weaponDps(p,g);
   const regen=(AV.hasUpgrade(g,'timber')?1.6:0)+(AV.hasReward(p,'frost-armor')?1.2+AV.skillLevel(p,'frost-armor')*1.2:0);
@@ -872,7 +872,7 @@ AV.drawBag = (ctx, g, view) => {
   ctx.fillStyle='#9a6a42'; AV.rr(ctx,0,sy,w,B.sheetH+30,26); ctx.fill(); ctx.restore();
   ctx.fillStyle='#b07d4f'; AV.rr(ctx,0,sy,w,pr?76:70,26); ctx.fill();
   ctx.fillStyle='#8a5f3d'; ctx.fillRect(0,sy+(pr?76:70),w,4);
-  text(ctx,g.bagDetail?'属性':'背包',w/2,sy+(pr?50:46),pr?32:30,'#fff','center',900);
+  text(ctx,g.bagDetail?'STATS':'BACKPACK',w/2,sy+(pr?50:46),pr?32:30,'#fff','center',900);
   // pink close button overlapping the sheet top-right
   const cl=B.close;
   outline(ctx,st=>{ AV.rr(ctx,cl.x-cl.w/2,cl.y,cl.w,cl.h,16);
@@ -884,16 +884,16 @@ AV.drawBag = (ctx, g, view) => {
   if(g.bagDetail){
     // attribute detail rows (reference screenshot 4)
     const rows=[
-      ['👟','移动速度',`${p.attrs.SPD} (${(5+p.attrs.SPD*0.06).toFixed(2)})`],
-      ['❤️','生命值',AV.fmtNum(AV.maxHp(p))],
-      ['💚','生命回复',regen.toFixed(1)],
-      ['🎯','穿刺伤害',String(Math.round(pierce))],
-      ['🎯%','穿刺伤害 %','100%'],
-      ['🪓','斩击伤害',String(Math.round(cut))],
-      ['🪓%','斩击伤害 %','100%'],
-      ['🔨%','钝击伤害 %','100%'],
-      ['🛡️🎯','穿刺防御 %',Math.round(100+p.attrs.ARM*0.4)+'%'],
-      ['🛡️🪓','斩击防御 %',Math.round(100+p.attrs.ARM*0.6)+'%']];
+      ['👟','Move Speed',`${p.attrs.SPD} (${(5+p.attrs.SPD*0.06).toFixed(2)})`],
+      ['❤️','HP',AV.fmtNum(AV.maxHp(p))],
+      ['💚','HP Regen',regen.toFixed(1)],
+      ['🎯','Pierce Damage',String(Math.round(pierce))],
+      ['🎯%','Pierce Damage %','100%'],
+      ['🪓','Cut Damage',String(Math.round(cut))],
+      ['🪓%','Cut Damage %','100%'],
+      ['🔨%','Smash Damage %','100%'],
+      ['🛡️🎯','Pierce Defense %',Math.round(100+p.attrs.ARM*0.4)+'%'],
+      ['🛡️🪓','Cut Defense %',Math.round(100+p.attrs.ARM*0.6)+'%']];
     const ry0=sy+(pr?88:84), rh=Math.min(52,(equipY-42-ry0)/rows.length);
     rows.forEach((r,i)=>{ const y=ry0+i*rh;
       ctx.fillStyle=i%2?'rgba(122,82,48,.85)':'rgba(140,96,58,.9)';
@@ -908,12 +908,12 @@ AV.drawBag = (ctx, g, view) => {
       ctx.fillStyle=i<2?'#c98a54':'rgba(90,58,34,.8)'; AV.rr(ctx,x,y,sz,sz,14); ctx.fill();
       ctx.strokeStyle='rgba(43,26,12,.85)'; ctx.lineWidth=3; AV.rr(ctx,x,y,sz,sz,14); ctx.stroke();
       text(ctx,t,x+sz/2,y+sz/2+11,28,'#fff','center',900); });
-    // 武器 divider
+    // Weapons divider
     const dy=sy+(pr?168:156);
     ctx.strokeStyle='rgba(90,58,34,.9)'; ctx.lineWidth=3;
     ctx.beginPath(); ctx.moveTo(18,dy); ctx.lineTo(w/2-56,dy);
     ctx.moveTo(w/2+56,dy); ctx.lineTo(w-18,dy); ctx.stroke();
-    text(ctx,'武器',w/2,dy+7,19,'#5a3a22','center',900);
+    text(ctx,'WEAPONS',w/2,dy+7,19,'#5a3a22','center',900);
     // big weapon cells
     const owned=AV.ownedWeapons(p);
     const cell=pr?Math.min(92,(w-48)/4):96;
@@ -935,15 +935,15 @@ AV.drawBag = (ctx, g, view) => {
         if(p.weapon===id) text(ctx,'✓',gx+cell-14,gy+cell*0.52,22,'#1d9e4b','center',900);
       } else text(ctx,'🔒',gx+cell/2,gy+cell*0.64,cell*0.42,'rgba(255,255,255,.9)','center',900);
     }
-    if(!owned.length) text(ctx,'☠ 打 Boss 掉武器',w/2,dy+70,19,'#ffe9d2','center',900);
+    if(!owned.length) text(ctx,'☠ Beat bosses for weapons',w/2,dy+70,19,'#ffe9d2','center',900);
     // six attributes mini-row above equipped bar
     const aw=(w-32)/6;
     AV.ATTRS.forEach((a,i)=>{ const x=10+i*(aw+2.4);
       text(ctx,`${a.icon}${p.attrs[a.id]}`,x+aw/2,equipY-16,pr?15:17,a.color,'center',900); });
   }
-  // --- 已装备 bar pinned to the bottom ---
+  // --- Equipped bar pinned to the bottom ---
   ctx.fillStyle='rgba(90,58,34,.92)'; ctx.fillRect(0,equipY-38,w,h-equipY+38);
-  text(ctx,'已装备',w/2,equipY-12,20,'#ffe9d2','center',900);
+  text(ctx,'EQUIPPED',w/2,equipY-12,20,'#ffe9d2','center',900);
   drawSlots(ctx,g,view,{...L,slotsY:equipY,slotsX:pr?8:w/2-(L.slot*7+24)/2});
 };
 

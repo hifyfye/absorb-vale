@@ -30,10 +30,10 @@ AV.regionRecPower = biomeId => 55 + 42 * (AV.REGION_ORDER[biomeId] || 0);
 // a fair fight, red will hurt, black is not for you yet.
 AV.dangerFor = (recPower, playerPower) => {
   const ratio = recPower / Math.max(1, playerPower);
-  if (ratio <= 0.85) return { id: 'safe',   icon: '🟢', label: '可打', color: '#37c837', ratio };
-  if (ratio <= 1.15) return { id: 'fair',   icon: '🟡', label: '勉强', color: '#ffd166', ratio };
-  if (ratio <= 1.60) return { id: 'danger', icon: '🔴', label: '危险', color: '#ff5d5d', ratio };
-  return { id: 'deadly', icon: '⚫', label: '远超', color: '#23272e', ratio };
+  if (ratio <= 0.85) return { id: 'safe',   icon: '🟢', label: 'SAFE', color: '#37c837', ratio };
+  if (ratio <= 1.15) return { id: 'fair',   icon: '🟡', label: 'FAIR', color: '#ffd166', ratio };
+  if (ratio <= 1.60) return { id: 'danger', icon: '🔴', label: 'DANGEROUS', color: '#ff5d5d', ratio };
+  return { id: 'deadly', icon: '⚫', label: 'DEADLY', color: '#23272e', ratio };
 };
 
 // Three weapon types. Per-hit damage spreads smash > cut > pierce
@@ -41,9 +41,9 @@ AV.dangerFor = (recPower, playerPower) => {
 // stays close (1.10 : 1.00 : 0.95) but the feel is different: smash
 // chunks, pierce stitches. Matching a region's preferred type pays +10%.
 AV.WEAPON_TYPES = {
-  smash:  { icon: '🔨', label: '钝', en: 'SMASH',  hit: 1.30, cd: 1.18, color: '#ffb37a' },
-  cut:    { icon: '🪓', label: '斩', en: 'CUT',    hit: 1.00, cd: 1.00, color: '#ff7a59' },
-  pierce: { icon: '🎯', label: '刺', en: 'PIERCE', hit: 0.78, cd: 0.82, color: '#5aa9ff' },
+  smash:  { icon: '🔨', label: 'SMASH', en: 'SMASH',  hit: 1.30, cd: 1.18, color: '#ffb37a' },
+  cut:    { icon: '🪓', label: 'CUT', en: 'CUT',    hit: 1.00, cd: 1.00, color: '#ff7a59' },
+  pierce: { icon: '🎯', label: 'PIERCE', en: 'PIERCE', hit: 0.78, cd: 0.82, color: '#5aa9ff' },
 };
 AV.weaponType = id => AV.WEAPON_TYPES[(AV.weaponDef(id) || {}).type || 'cut'];
 AV.typePrefMult = (p, biomeId) =>

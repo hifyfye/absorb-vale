@@ -89,7 +89,7 @@ const maybeStagger = (g, e) => {
     : e.hp <= e.maxHp * 0.75 ? 1 : 0;
   if (stage > (e.phaseStage || 0) && e.hp > 0) {
     e.phaseStage = stage; e.staggerT = 2.2; e.chargeCd = Math.max(e.chargeCd || 0, 2.6);
-    floater(g, e.x, e.y - 220, '💫 破防! +25%', '#ffd166', true);
+    floater(g, e.x, e.y - 220, '💫 GUARD BREAK! +25%', '#ffd166', true);
     burst(g, e.x, e.y - 60, '#ffd166', 34, 300); g.shake = Math.min(10, g.shake + 3);
   }
 };
@@ -327,14 +327,14 @@ AV.update = (g, input, dt, audio, view) => {
       const rule = AV.NIGHT_RULES[AV.biomeAt(p.x, p.y).id];
       if (quest) {
         const w = AV.weaponDef(quest.weapon), q = AV.qualityOf(quest.weapon);
-        g.banner = { title: `☾ ${quest.warden}`, sub: `${q.icon} ${w.icon} ${w.name} · 🗺 已标 · ☀ 天亮前`, t: 0 };
+        g.banner = { title: `☾ ${quest.warden}`, sub: `${q.icon} ${w.icon} ${w.name} · 🗺 marked · ☀ before dawn`, t: 0 };
       } else {
-        g.banner = { title: `☾ 第 ${g.nightCount} 夜`, sub: `${rule.icon} ${rule.name} · 👀 别处也看看`, t: 0 };
+        g.banner = { title: `☾ Night ${g.nightCount}`, sub: `${rule.icon} ${rule.name} · 👀 check the other regions too`, t: 0 };
       }
       if (audio.gate) audio.gate();
     } else if (!night && g.wasNight) {
       AV.endNightQuest(g);
-      if (!g.toast) g.toast = { title: '☀ 天亮了', sub: '🐗 消停了', t: 0 };
+      if (!g.toast) g.toast = { title: '☀ Dawn', sub: '🐗 calmed down', t: 0 };
     }
     g.wasNight = night;
   }
@@ -420,8 +420,8 @@ AV.update = (g, input, dt, audio, view) => {
     nx = ox; ny = oy; p.vx *= -0.25; p.vy *= -0.25;
     if (g.gateWarnT <= 0) {
       g.gateWarnT = 1.6;
-      floater(g, p.x, p.y - 170, '💪 还差点', '#ff5d5d', true);
-      floater(g, p.x, p.y - 122, `🔒 ${gate.need} · 你 ${AV.totalPower(p)}`, '#ffffff', false);
+      floater(g, p.x, p.y - 170, '💪 NOT ENOUGH', '#ff5d5d', true);
+      floater(g, p.x, p.y - 122, `🔒 ${gate.need} · you ${AV.totalPower(p)}`, '#ffffff', false);
       audio.denied && audio.denied(); g.shake = Math.min(8, g.shake + 3);
     }
   }
@@ -460,7 +460,7 @@ AV.update = (g, input, dt, audio, view) => {
     if (p.mounted) { p.mounted = false; if (p.cart) { p.cart.x = p.x + 40; p.cart.y = p.y + 30; } p.cart = null; }
     else {
       const cart = g.world.carts.find(c => Math.hypot(c.x - p.x, c.y - p.y) < 150);
-      if (cart) { p.mounted = true; p.cart = cart; audio.mount(); floater(g, p.x, p.y - 90, '🛒 E 下车', '#ffd166', false); }
+      if (cart) { p.mounted = true; p.cart = cart; audio.mount(); floater(g, p.x, p.y - 90, '🛒 E dismount', '#ffd166', false); }
     }
   }
 
@@ -493,7 +493,7 @@ AV.update = (g, input, dt, audio, view) => {
     const nRule = e.boss ? null : AV.nightRule(g, AV.biomeAt(e.homeX, e.homeY).id);
     const home0 = AV.landmarkById('hearthollow');
     const inSafe = Math.hypot(p.x-(home0.x+60), p.y-(home0.y+150)) < 520;
-    // 白天小怪温顺：近身才理你；夜晚才狂暴。出生安全区不仇恨。
+    // Daytime beasts are docile; frenzy at night. Spawn camp is safe.
     const dayAggro = e.hp < e.maxHp ? 290 : 95;
     const aggro = inSafe && !e.boss && !e.nightWarden ? 0 :
       (e.boss ? (e.tier === 'lord' ? 640 : e.tier === 'boss' ? 520 : 420) : e.nightWarden ? 480 : dayAggro)
@@ -528,7 +528,7 @@ AV.update = (g, input, dt, audio, view) => {
         if (p.hp <= 0) { // wake up back at Hearthollow, attributes kept
           const home = AV.landmarkById('hearthollow');
           p.x = home.x + 60; p.y = home.y + 150; p.hp = AV.maxHp(p); p.mounted = false; p.cart = null;
-          g.toast = { title: '💀→🏠', sub: '属性没丢，放心', t: 0 };
+          g.toast = { title: '💀→🏠', sub: 'stats kept, no worries', t: 0 };
         }
       }
     } else {

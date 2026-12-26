@@ -58,7 +58,7 @@ AV.buildWorld = seed => {
       const y = biome.y0 + rng() * (biome.y1 - biome.y0);
       if (AV.biomeAt(x, y).id !== biomeId) continue;
       if (!clearOf(x, y)) continue;
-      if (def.beast && Math.hypot(x-820, y-2500) < 660) continue; // 出生营地安全区
+      if (def.beast && Math.hypot(x-820, y-2500) < 660) continue; // spawn camp safe zone
       if (entities.some(e => Math.hypot(e.x - x, e.y - y) < 78)) continue;
       // Linear region scaling: rung R multiplies small-target HP/damage so
       // kill speed stays flat as player power climbs the same ladder.

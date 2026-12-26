@@ -24,7 +24,7 @@ target-time curve — THORNBACK at 95, GIANT at 160, ELDER at 260, with a
 HUD progress bar to the next form. The whole run is paced ~39 minutes
 (region targets ⏱3/5/7/10/14m, quest ETAs on the pill), the map is
 danger-heated 🟢🟡🔴⚫ by recommended vs your power, and weapons come in
-three types (🔨钝 smash / 🪓斩 cut / 🎯刺 pierce) whose quality is a
+three types (🔨SMASH smash / 🪓CUT cut / 🎯PIERCE pierce) whose quality is a
 growth slope (⬜▲0.3 🟦▲1.05 🟪▲3.6 🟨▲12 flat damage per level).
 Six attributes, each doing real work (damage, health, speed, defense,
 swing reach, crits).
@@ -110,7 +110,7 @@ Touch devices get a virtual stick plus CHOP / HOOK / CART buttons.
   before dawn for its stronger weapon; dawn despawns it unclaimed.
 - **Weapon quality ⬜🟦🟪🟨 + types 🔨🪓🎯** — white x1.00, blue x1.12,
   purple x1.28, gold x1.50 real damage, multiplied with attunement,
-  weapon type (🔨钝 x1.30 slow / 🪓斩 x1.00 / 🎯刺 x0.78 fast; each
+  weapon type (🔨SMASH x1.30 slow / 🪓CUT x1.00 / 🎯PIERCE x0.78 fast; each
   region prefers one type for +10%) and the rarity growth slope
   (▲0.3/1.05/3.6/12 flat damage per weapon level — a 1:3.5:12:40
   ladder, shown on every slot). Boss weapons climb white→gold by
