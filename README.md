@@ -171,7 +171,7 @@ Submission build is `game/index.html` + system modules under `game/js/`
 - `main.js` — boot, frame loop, screen flow, staged `?shot=` scenes
 
 Screenshots in `screenshots/` are real renders of this code
-(`?shot=cover|map|night|victory`), taken in headless Chrome at 1280×720.
+(`?shot=` scenes plus staged mid-quest state), taken in headless Chrome at 1280×720.
 
 ## Credits / vendored assets (offline, no network loads)
 - Three.js r160 + GLTFLoader — MIT, `game/vendor/three.module.min.js`, `game/vendor/gltf-loader.min.js`

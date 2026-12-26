@@ -13,17 +13,17 @@ them pays 15 permanent rewards — gear, region-attuned weapons and skills.
   centre facing the camera, village, forest, rocks and pond behind,
   title + 15 bosses / 5 regions / 12 landmarks / 18 quests line and the
   start button — character, world and content counts in one frame
-- **2-map** — the full Map of the Vale: 5 labelled regions with dashed
-  coloured borders, 15 boss skulls named (gold crowns = reward claimed),
-  road network, landmarks, power-gate markers, quest 11/18 line
-- **3-night** — Frostmere snowfields and river bridge with the Aurora
-  Warden night side quest live (warden plate, gold Aurora Edge, dawn
-  countdown), attribute chips and HP bars over the beasts, minimap and
-  weapon slots up
-- **4-victory** — settlement closing the loop: 18 quests, 214 chopped,
-  37 beasts, 349 points absorbed, 12/12 landmarks, level 19, total power
-  409 (uncapped), ELDER THORNBACK form, 12/12 material upgrades, final
-  six-attribute build, absorber grade S
+- **2-hook-lord** — mid-quest on the Dawnspire road: Knight hero with four
+  orbit weapons, hook aim pointer locked onto the huge VERDANT LORD
+  (nameplate, +40 VIT chip, HP bar), absorb orbs and +40 floater flying
+  in from a devoured boar, tower and spring behind, minimap and weapon
+  slots up — the hook-devour loop in one frame
+- **3-ember-tyrant** — Ember Badlands at dusk: Forge Tyrant boss in its
+  arena ring, stagger floater, banner reading Magma Cleaver +50% COUNTER
+  (region weapon attunement), dead trees, ore and cactus chips overhead
+- **4-marsh-night** — Sunken Marsh night side quest: Moonbell Lurker
+  warden on the lantern-dock pond, banner for the purple Moonbell Reaver
+  before dawn, hero on the dock boards, moon badge on the minimap
 
 ## Systems (all real, all offline)
 - **Hook aim ring + pointer** — hold F / right-click / HOOK: a range circle
