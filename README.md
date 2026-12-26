@@ -175,5 +175,6 @@ Screenshots in `screenshots/` are real renders of this code
 
 ## Credits / vendored assets (offline, no network loads)
 - Three.js r160 + GLTFLoader — MIT, `game/vendor/three.module.min.js`, `game/vendor/gltf-loader.min.js`
+- Knight panoply chests — eight self-built treasure chests scattered round the spawn camp (arc lid, iron bands, gold lock, rivets), each holding one procedurally modelled piece (helm/cuirass/pauldrons/gauntlets/greaves/longsword/kite shield/cape) from Lathe/Extrude surfaces with Canvas-textured PBR materials, PMREM room environment, ACES tone mapping, three-point camp lighting; walk up to claim +6 attribute
 - Low-poly GLB models — KayKit Knight hero and Quaternius (quaternius.com) animated monsters / ultimate monsters / medieval village, all CC0 1.0, vendored base64 in `game/vendor/models.min.js`
 - HUD icons — Lucide (lucide.dev), ISC license, vendored path data in `game/vendor/icons.min.js`

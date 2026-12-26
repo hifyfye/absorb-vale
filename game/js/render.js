@@ -48,7 +48,15 @@ AV.groundH = (x, y) => {
   if (b === 'frost') h += 85; else if (b === 'ember') h += 55;
   else if (b === 'marsh') h -= 55; else if (b === 'pine') h += 30;
   const edge = Math.min(x, y, AV.WORLD.w - x, AV.WORLD.h - y);
-  if (edge < (AV.BOUND || 320)) h += Math.pow((AV.BOUND || 320) - edge, 1.35) * 0.55; // rim lifts under outer cliffs only
+  // Sink the heightfield toward the vale floor as it nears the boundary so
+  // it slides UNDER the layered mountain ranges (the old rim lift towered
+  // 130+ units over them as a smooth green wall). Fully damped at the world
+  // edge (sea level), untouched 660+ units inside.
+  if (edge < (AV.BOUND || 320) + 340) {
+    const t = Math.max(0, Math.min(1, edge / ((AV.BOUND || 320) + 340)));
+    const sm = t * t * (3 - 2 * t);
+    h = h * (0.05 + 0.95 * Math.pow(sm, 1.5)) - (1 - sm) * 140;
+  }
   const rv = AV.riverDist(x, y);
   if (rv < 330) { const t = Math.min(1, rv / 330); h = h * t - 58 * (1 - t); }
   const rd = AV.roadDist(x, y);
@@ -725,10 +733,342 @@ function buildLandmark(l) {
   return g;
 }
 
+
+// ---- Knight panoply chests --------------------------------------------
+// The knight set (helmet / cuirass / pauldrons / gauntlets / greaves /
+// longsword / kite shield / wine cape), split into eight self-built
+// treasure chests scattered round the spawn camp. Generation flow mirrors
+// the standalone knight viewer: Lathe/Extrude curved surfaces, Canvas
+// procedural textures on PBR (MeshStandard) materials, a PMREM room
+// environment for reflections, ACES tone mapping (set in drawWorld) and
+// a warm/cool/gold three-point rig over the camp. Chests are moderate
+// size (~half hero height) but gold-lit with a light beam + ground ring
+// so they read from a far screenshot.
+let knightChestMeshes = [];
+const KC = (() => {
+  let mats = null;
+  const canvasTex = (size, draw, rx, ry) => {
+    const c = document.createElement('canvas'); c.width = c.height = size;
+    draw(c.getContext('2d'), size);
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx || 1, ry || 1);
+    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    return t;
+  };
+  const rng = seed => { let s = seed; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; };
+  const buildMats = () => {
+    const r = rng(4242);
+    const steelTex = canvasTex(256, (g, s) => {
+      g.fillStyle = '#8d97a3'; g.fillRect(0, 0, s, s);
+      for (let i = 0; i < 900; i++) { // brushed grain
+        g.strokeStyle = `rgba(${r() > .5 ? '225,235,245' : '70,80,92'},${0.05 + r() * 0.13})`;
+        const y = r() * s; g.beginPath(); g.moveTo(0, y); g.lineTo(s, y + (r() - .5) * 6); g.stroke();
+      }
+      for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(60,66,74,${0.05 + r() * 0.1})`; g.beginPath(); g.arc(r() * s, r() * s, 2 + r() * 9, 0, 7); g.fill(); }
+    }, 2, 2);
+    const woodTex = canvasTex(256, (g, s) => {
+      g.fillStyle = '#7c4f28'; g.fillRect(0, 0, s, s);
+      for (let p = 0; p < 4; p++) { // planks
+        g.fillStyle = ['#86582e', '#7a4e26', '#8d6034', '#744a24'][p];
+        g.fillRect(0, p * s / 4, s, s / 4 - 3);
+        for (let i = 0; i < 34; i++) { // grain
+          g.strokeStyle = `rgba(46,26,10,${0.12 + r() * 0.25})`; g.lineWidth = 1 + r() * 1.6;
+          const y = p * s / 4 + r() * s / 4; g.beginPath(); g.moveTo(0, y);
+          g.bezierCurveTo(s * .3, y + (r() - .5) * 7, s * .7, y + (r() - .5) * 7, s, y); g.stroke();
+        }
+        g.fillStyle = 'rgba(30,16,6,.85)'; g.fillRect(0, (p + 1) * s / 4 - 3, s, 3);
+      }
+      for (let i = 0; i < 7; i++) { const x = r() * s, y = r() * s; g.strokeStyle = 'rgba(40,22,8,.7)'; g.beginPath(); g.ellipse(x, y, 5 + r() * 5, 3 + r() * 3, 0, 0, 7); g.stroke(); }
+    }, 1, 1);
+    const chainTex = canvasTex(128, (g, s) => {
+      g.fillStyle = '#565e68'; g.fillRect(0, 0, s, s);
+      g.strokeStyle = 'rgba(215,226,238,.75)'; g.lineWidth = 2;
+      for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+        g.beginPath(); g.arc(x * 16 + (y % 2) * 8, y * 16, 6.5, 0, 7); g.stroke();
+      }
+    }, 3, 2);
+    const clothTex = canvasTex(128, (g, s) => {
+      g.fillStyle = '#6e1423'; g.fillRect(0, 0, s, s);
+      for (let i = 0; i < s; i += 3) {
+        g.fillStyle = i % 6 ? 'rgba(255,180,190,.06)' : 'rgba(20,0,6,.16)';
+        g.fillRect(i, 0, 1.5, s); g.fillRect(0, i, s, 1.5);
+      }
+    }, 2, 2);
+    const std = (o) => new THREE.MeshStandardMaterial(o);
+    mats = {
+      steel: std({ map: steelTex, color: '#c7d2dd', metalness: 0.92, roughness: 0.34, envMapIntensity: 1.15 }),
+      steelBright: std({ map: steelTex, color: '#eef4fa', metalness: 0.95, roughness: 0.2, envMapIntensity: 1.35 }),
+      steelDark: std({ map: steelTex, color: '#6d7681', metalness: 0.9, roughness: 0.46, envMapIntensity: 0.9 }),
+      chain: std({ map: chainTex, color: '#aeb9c4', metalness: 0.85, roughness: 0.52, envMapIntensity: 0.8 }),
+      bronze: std({ color: '#b08a4f', metalness: 0.95, roughness: 0.32, envMapIntensity: 1.2 }),
+      gold: std({ color: '#e8b64c', metalness: 1, roughness: 0.24, envMapIntensity: 1.4, emissive: '#5a3405', emissiveIntensity: 0.55 }),
+      wood: std({ map: woodTex, color: '#c99a68', metalness: 0.04, roughness: 0.82, envMapIntensity: 0.35 }),
+      woodDark: std({ map: woodTex, color: '#8a6238', metalness: 0.04, roughness: 0.88, envMapIntensity: 0.3 }),
+      leather: std({ color: '#5a3a22', metalness: 0.05, roughness: 0.9, envMapIntensity: 0.3 }),
+      cloth: std({ map: clothTex, color: '#a52a3c', metalness: 0, roughness: 0.96, envMapIntensity: 0.25, side: THREE.DoubleSide }),
+      plume: std({ color: '#b02334', metalness: 0, roughness: 0.92, envMapIntensity: 0.3 }),
+      gem: std({ color: '#d81f3c', metalness: 0.2, roughness: 0.15, emissive: '#8a0a20', emissiveIntensity: 0.9, envMapIntensity: 1.5 }),
+      dark: std({ color: '#14181d', metalness: 0.4, roughness: 0.8 }),
+      glow: new THREE.MeshBasicMaterial({ color: '#ffd166', transparent: true, opacity: 0.92 }),
+    };
+    return mats;
+  };
+  const M = () => mats || buildMats();
+  const mesh = (parent, geo, mat, x, y, z, sx, sy, sz, rx, ry, rz) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x || 0, y || 0, z || 0);
+    m.scale.set(sx === undefined ? 1 : sx, sy === undefined ? 1 : sy, sz === undefined ? 1 : sz);
+    m.rotation.set(rx || 0, ry || 0, rz || 0);
+    m.castShadow = true; parent.add(m); return m;
+  };
+  const box = (p, mat, x, y, z, w, h, d, rx, ry, rz) => mesh(p, new THREE.BoxGeometry(1, 1, 1), mat, x, y, z, w, h, d, rx, ry, rz);
+  const sph = (p, mat, x, y, z, rx, ry, rz) => mesh(p, new THREE.SphereGeometry(0.5, 18, 13), mat, x, y, z, rx * 2, ry * 2, rz * 2);
+  const cyl = (p, mat, x, y, z, r0, r1, h, seg, rx, ry, rz) =>
+    mesh(p, new THREE.CylinderGeometry(r0, r1, h, seg || 18), mat, x, y, z, 1, 1, 1, rx, ry, rz);
+  const lathe = (p, mat, pts, seg) => {
+    const v = pts.map(q => new THREE.Vector2(Math.max(0.001, q[0]), q[1]));
+    return mesh(p, new THREE.LatheGeometry(v, seg || 26), mat);
+  };
+  const extrude = (p, mat, shape, depth, bevel) => {
+    const geo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: bevel !== false, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 2, curveSegments: 14 });
+    geo.translate(0, 0, -depth / 2);
+    return mesh(p, geo, mat);
+  };
+  const rivets = (p, mat, pts, s) => { for (const q of pts) sph(p, mat, q[0], q[1], q[2], s || 0.055, s || 0.055, s || 0.055); };
+
+  // ---- the eight pieces, each a curved-surface build in its own right --
+  const piece = id => {
+    const m = M(), g = new THREE.Group();
+    if (id === 'helmet') {
+      lathe(g, m.steel, [[0.58, -0.52], [0.62, -0.18], [0.60, 0.18], [0.50, 0.52], [0.30, 0.76], [0.02, 0.86]]);
+      cyl(g, m.chain, 0, -0.66, 0, 0.60, 0.70, 0.34, 22); // chainmail curtain
+      mesh(g, new THREE.TorusGeometry(0.60, 0.055, 10, 28), m.bronze, 0, -0.46, 0, 1, 1, 1, Math.PI / 2);
+      box(g, m.dark, 0, 0.14, 0.565, 0.62, 0.10, 0.08); // visor slit
+      box(g, m.steelDark, 0, -0.14, 0.60, 0.10, 0.44, 0.07); // nasal guard
+      for (let i = -2; i <= 2; i++) if (i) cyl(g, m.dark, i * 0.15, -0.30, 0.575, 0.032, 0.032, 0.06, 8, Math.PI / 2);
+      const plumeShape = new THREE.Shape(); // extruded crest, front to back
+      plumeShape.moveTo(-0.62, 0); plumeShape.quadraticCurveTo(-0.2, 0.52, 0.30, 0.46);
+      plumeShape.quadraticCurveTo(0.66, 0.40, 0.62, 0.02); plumeShape.quadraticCurveTo(0, 0.20, -0.62, 0);
+      const plume = extrude(g, m.plume, plumeShape, 0.13);
+      plume.rotation.y = Math.PI / 2; plume.position.y = 0.72;
+      rivets(g, m.bronze, [[-0.45, -0.46, 0.40], [0.45, -0.46, 0.40], [0, -0.46, 0.62]], 0.05);
+    } else if (id === 'cuirass') {
+      const body = lathe(g, m.steel, [[0.52, -0.78], [0.60, -0.42], [0.66, 0.02], [0.62, 0.42], [0.46, 0.72], [0.30, 0.84]]);
+      body.scale.z = 0.74;
+      box(g, m.steelBright, 0, 0.02, 0.47, 0.09, 1.30, 0.10); // central ridge
+      mesh(g, new THREE.TorusGeometry(0.30, 0.06, 10, 24), m.bronze, 0, 0.84, 0, 1, 1, 0.74, Math.PI / 2);
+      const belt = cyl(g, m.leather, 0, -0.66, 0, 0.565, 0.545, 0.20, 24); belt.scale.z = 0.76;
+      box(g, m.gold, 0, -0.66, 0.44, 0.24, 0.17, 0.07);
+      sph(g, m.gem, 0, 0.42, 0.52, 0.09, 0.11, 0.06);
+      rivets(g, m.bronze, [[-0.42, 0.55, 0.36], [0.42, 0.55, 0.36], [-0.5, -0.1, 0.34], [0.5, -0.1, 0.34]], 0.05);
+    } else if (id === 'pauldrons') {
+      for (const s of [-1, 1]) {
+        for (let i = 0; i < 4; i++) // layered lames stepping down the arm
+          sph(g, i % 2 ? m.steelDark : m.steel, s * (0.34 + i * 0.13), 0.42 - i * 0.24, 0, 0.42 - i * 0.03, 0.30, 0.44 - i * 0.03);
+        mesh(g, new THREE.TorusGeometry(0.34, 0.045, 8, 22), m.bronze, s * 0.38, 0.48, 0, 1, 1, 1, Math.PI / 2.4, 0, s * 0.5);
+        rivets(g, m.bronze, [[s * 0.36, 0.62, 0.34], [s * 0.62, 0.30, 0.36], [s * 0.84, 0.02, 0.32]], 0.045);
+      }
+      box(g, m.leather, 0, 0.55, 0, 0.55, 0.14, 0.30);
+    } else if (id === 'gauntlets') {
+      for (const s of [-1, 1]) {
+        const hand = new THREE.Group(); hand.position.x = s * 0.42; hand.rotation.z = s * -0.16; g.add(hand);
+        cyl(hand, m.steelDark, 0, 0.62, 0, 0.30, 0.24, 0.52, 16); // flared cuff
+        mesh(hand, new THREE.TorusGeometry(0.30, 0.04, 8, 20), m.bronze, 0, 0.88, 0, 1, 1, 1, Math.PI / 2);
+        sph(hand, m.steel, 0, 0.08, 0, 0.27, 0.34, 0.20); // palm
+        for (let f = 0; f < 4; f++) { // articulated fingers, two joints each
+          const fx = -0.17 + f * 0.115, fl = 0.34 - Math.abs(f - 1.5) * 0.045;
+          cyl(hand, m.steel, fx, -0.28, 0.02, 0.048, 0.042, fl, 8);
+          cyl(hand, m.steelDark, fx, -0.28 - fl * 0.72, 0.07, 0.040, 0.032, fl * 0.62, 8, 0.5);
+        }
+        cyl(hand, m.steel, s * -0.27, -0.08, 0.08, 0.055, 0.045, 0.34, 8, 0.4, 0, s * 0.65); // thumb
+        rivets(hand, m.bronze, [[-0.16, 0.30, 0.20], [0.16, 0.30, 0.20], [0, 0.08, 0.24]], 0.04);
+      }
+    } else if (id === 'boots') {
+      for (const s of [-1, 1]) {
+        const leg = new THREE.Group(); leg.position.x = s * 0.34; g.add(leg);
+        lathe(leg, m.steel, [[0.20, -0.28], [0.24, 0.10], [0.27, 0.52], [0.30, 0.82]]);
+        sph(leg, m.steelBright, 0, 0.86, 0.05, 0.24, 0.22, 0.24); // knee cop
+        box(leg, m.steelDark, 0, -0.52, 0.16, 0.36, 0.30, 0.72); // foot
+        mesh(leg, new THREE.ConeGeometry(0.17, 0.55, 12), m.steel, 0, -0.54, 0.72, 1, 1, 1, Math.PI / 2); // pointed toe
+        box(leg, m.leather, 0, -0.70, 0.22, 0.40, 0.09, 1.05); // sole
+        mesh(leg, new THREE.TorusGeometry(0.295, 0.04, 8, 20), m.bronze, 0, 0.80, 0, 1, 1, 1, Math.PI / 2);
+        box(leg, m.steelBright, 0, 0.28, 0.245, 0.07, 0.85, 0.06); // shin ridge
+      }
+    } else if (id === 'sword') {
+      const bladeShape = new THREE.Shape();
+      bladeShape.moveTo(-0.11, -0.55); bladeShape.lineTo(0.11, -0.55); bladeShape.lineTo(0.085, 0.72);
+      bladeShape.lineTo(0, 1.08); bladeShape.lineTo(-0.085, 0.72); bladeShape.closePath();
+      extrude(g, m.steelBright, bladeShape, 0.045);
+      box(g, m.steelDark, 0, 0.08, 0.045, 0.035, 1.18, 0.02); // fuller
+      box(g, m.steelDark, 0, 0.08, -0.045, 0.035, 1.18, 0.02);
+      for (const s of [-1, 1]) { // swept bronze guard
+        box(g, m.bronze, s * 0.24, -0.60, 0, 0.42, 0.09, 0.13, 0, 0, s * -0.28);
+        sph(g, m.bronze, s * 0.44, -0.66, 0, 0.075, 0.075, 0.075);
+      }
+      box(g, m.bronze, 0, -0.58, 0, 0.20, 0.14, 0.17);
+      cyl(g, m.leather, 0, -0.82, 0, 0.065, 0.075, 0.38, 12);
+      for (let i = 0; i < 3; i++) mesh(g, new THREE.TorusGeometry(0.072, 0.016, 6, 14), m.bronze, 0, -0.70 - i * 0.12, 0, 1, 1, 1, Math.PI / 2);
+      sph(g, m.bronze, 0, -1.08, 0, 0.115, 0.115, 0.115);
+      mesh(g, new THREE.OctahedronGeometry(0.075), m.gem, 0, -1.08, 0.10);
+      g.rotation.z = 0.10;
+    } else if (id === 'shield') {
+      const shape = new THREE.Shape(); // kite shield
+      shape.moveTo(-0.58, 0.72); shape.quadraticCurveTo(0, 0.88, 0.58, 0.72);
+      shape.quadraticCurveTo(0.64, 0.05, 0.44, -0.48); shape.quadraticCurveTo(0.24, -0.86, 0, -1.02);
+      shape.quadraticCurveTo(-0.24, -0.86, -0.44, -0.48); shape.quadraticCurveTo(-0.64, 0.05, -0.58, 0.72);
+      const rim = extrude(g, m.bronze, shape, 0.07); rim.scale.set(1.07, 1.05, 1); rim.position.z = -0.045;
+      extrude(g, m.steel, shape, 0.09);
+      box(g, m.cloth, 0, 0.02, 0.085, 0.30, 1.52, 0.05); // wine cross
+      box(g, m.cloth, 0, 0.34, 0.085, 1.02, 0.30, 0.05);
+      sph(g, m.gold, 0, 0.34, 0.14, 0.15, 0.15, 0.09); // boss
+      rivets(g, m.bronze, [[-0.5, 0.66, 0.09], [0.5, 0.66, 0.09], [-0.55, 0.05, 0.09], [0.55, 0.05, 0.09], [0, -0.88, 0.09]], 0.05);
+    } else if (id === 'cape') {
+      const geo = new THREE.PlaneGeometry(1.55, 2.05, 14, 10);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) { // cloth drape: belly + hem wave
+        const x = pos.getX(i), y = pos.getY(i);
+        pos.setZ(i, 0.34 * (1 - Math.pow(x / 0.78, 2)) + Math.sin(x * 5.2) * 0.05 * (0.6 - y * 0.4));
+      }
+      geo.computeVertexNormals();
+      mesh(g, geo, m.cloth, 0, -0.08, 0);
+      box(g, m.gold, 0, 1.02, 0.16, 1.30, 0.10, 0.08); // clasp bar
+      sph(g, m.gold, -0.62, 1.02, 0.20, 0.11, 0.11, 0.11);
+      sph(g, m.gold, 0.62, 1.02, 0.20, 0.11, 0.11, 0.11);
+      sph(g, m.gem, 0, 1.02, 0.24, 0.09, 0.11, 0.06);
+      box(g, m.gold, 0, -1.06, 0.30, 1.42, 0.07, 0.05); // hem trim
+    }
+    return g;
+  };
+
+  // ---- self-built treasure chest: arc lid, iron bands, lock, rivets ---
+  const chest = def => {
+    const m = M(), g = new THREE.Group();
+    const W = 3.4, D = 2.25, bodyH = 1.5;
+    // ground ring + soft shadow disc: conspicuous from far, still small
+    const ring = mesh(g, new THREE.TorusGeometry(2.65, 0.10, 8, 40),
+      new THREE.MeshBasicMaterial({ color: '#ffd166', transparent: true, opacity: 0.85 }),
+      0, 0.10, 0, 1, 1, 1, Math.PI / 2);
+    ring.castShadow = false;
+    const disc = mesh(g, new THREE.CircleGeometry(2.35, 32),
+      new THREE.MeshBasicMaterial({ color: '#1c2a16', transparent: true, opacity: 0.34 }),
+      0, 0.05, 0, 1, 1, 1, -Math.PI / 2);
+    disc.castShadow = false;
+    box(g, m.wood, 0, bodyH / 2 + 0.12, 0, W, bodyH, D); // body
+    box(g, m.woodDark, 0, 0.16, 0, W + 0.18, 0.30, D + 0.18); // plinth trim
+    box(g, m.woodDark, 0, bodyH + 0.16, 0, W + 0.18, 0.24, D + 0.18); // top rim
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) // corner brackets
+      box(g, m.steelDark, sx * (W / 2 - 0.02), bodyH / 2 + 0.12, sz * (D / 2 - 0.02), 0.30, bodyH + 0.06, 0.30);
+    for (const bx of [-1.12, 0, 1.12]) { // vertical iron bands, front + back
+      box(g, m.steelDark, bx, bodyH / 2 + 0.12, D / 2 + 0.035, 0.30, bodyH, 0.07);
+      box(g, m.steelDark, bx, bodyH / 2 + 0.12, -D / 2 - 0.035, 0.30, bodyH, 0.07);
+    }
+    box(g, m.steelDark, 0, 0.52, D / 2 + 0.04, W, 0.20, 0.07); // waist band
+    // arc lid on a rear hinge pivot: five planks following the curve
+    const lid = new THREE.Group(); lid.position.set(0, bodyH + 0.26, -D / 2); g.add(lid);
+    const R = 1.32;
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 4 - 0.5) * 1.72; // -49..49 degrees
+      const plank = box(lid, i % 2 ? m.woodDark : m.wood, 0, Math.cos(a) * R - R + 0.62, D / 2 + Math.sin(a) * R,
+        W + 0.10, 0.20, 0.62, a, 0, 0);
+      plank.castShadow = true;
+    }
+    for (const bx of [-1.12, 0, 1.12]) for (let i = 0; i < 5; i++) { // lid bands follow arc
+      const a = (i / 4 - 0.5) * 1.72;
+      box(lid, m.steelDark, bx, Math.cos(a) * R - R + 0.74, D / 2 + Math.sin(a) * R, 0.30, 0.10, 0.64, a, 0, 0);
+    }
+    for (const sx of [-1, 1]) { // lid end cheeks
+      const cheekShape = new THREE.Shape();
+      cheekShape.moveTo(-D / 2, 0); cheekShape.quadraticCurveTo(0, 1.05, D / 2, 0); cheekShape.lineTo(-D / 2, 0);
+      const cheek = extrude(lid, m.woodDark, cheekShape, 0.12);
+      cheek.rotation.y = Math.PI / 2; cheek.position.set(sx * (W / 2 - 0.02), 0.02, D / 2);
+    }
+    // lock plate, shackle, keyhole
+    box(g, m.gold, 0, bodyH + 0.05, D / 2 + 0.10, 0.62, 0.78, 0.13);
+    mesh(g, new THREE.TorusGeometry(0.21, 0.055, 8, 18), m.steelBright, 0, bodyH + 0.48, D / 2 + 0.12);
+    cyl(g, m.dark, 0, bodyH + 0.12, D / 2 + 0.18, 0.085, 0.085, 0.06, 12, Math.PI / 2);
+    box(g, m.dark, 0, bodyH - 0.08, D / 2 + 0.18, 0.09, 0.24, 0.06);
+    const rivetPts = [];
+    for (const bx of [-1.12, 0, 1.12]) for (const ry of [0.42, 0.92, 1.42]) rivetPts.push([bx, ry, D / 2 + 0.09]);
+    rivets(g, m.bronze, rivetPts, 0.052);
+    // inner gold glow + light beam
+    const glowPlane = box(g, m.glow, 0, bodyH + 0.30, 0, W - 0.45, 0.10, D - 0.45);
+    glowPlane.castShadow = false;
+    const beam = mesh(g, new THREE.CylinderGeometry(0.62, 1.02, 6.8, 18, 1, true),
+      new THREE.MeshBasicMaterial({ color: '#ffcf6e', transparent: true, opacity: 0.13, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
+      0, bodyH + 3.9, 0);
+    beam.castShadow = false;
+    const pc = piece(def.id);
+    pc.position.y = bodyH + 1.55;
+    g.add(pc);
+    lid.rotation.x = -0.38; // ajar: piece peeks out, readable in a far shot
+    return { grp: g, lid, piece: pc, beam, ring, glowPlane, def, baseY: bodyH + 1.55 };
+  };
+
+  const buildAll = (scene, camp) => {
+    knightChestMeshes = [];
+    // PMREM room environment: bright window panels in a dark room, the
+    // same reflection source as the standalone knight viewer.
+    try {
+      const env = new THREE.Scene();
+      env.background = new THREE.Color(0x1a1d22);
+      const panel = (color, x, y, z, w, h, ry) => {
+        const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+          new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
+        p.position.set(x, y, z); p.rotation.y = ry; env.add(p);
+      };
+      panel(0xfff3d8, -6, 5, -4, 7, 5, Math.PI / 3);   // warm key window
+      panel(0xbcd6ff, 7, 4, 2, 6, 4, -Math.PI / 2);    // cool fill
+      panel(0xffd166, 0, 8, 7, 8, 3, Math.PI);         // gold rim strip
+      panel(0x3a4a3a, 0, -4, 0, 16, 16, 0);            // ground bounce
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      scene.environment = pmrem.fromScene(env, 0.06).texture;
+      pmrem.dispose();
+    } catch (e) { /* PBR still lit by sun + three-point rig */ }
+    // Three-point rig over the camp (key / fill / rim), short range so
+    // only the chests and the menu hero pick it up.
+    const cx = camp.x * S, cz = camp.y * S, cy = H3(camp.x, camp.y);
+    const key = new THREE.PointLight(0xffe2b0, 1500, 105, 2); key.position.set(cx - 26, cy + 24, cz + 30);
+    const fill = new THREE.PointLight(0xbcd6ff, 650, 105, 2); fill.position.set(cx + 32, cy + 15, cz + 18);
+    const rim = new THREE.PointLight(0xffc45e, 950, 105, 2); rim.position.set(cx + 4, cy + 20, cz - 34);
+    scene.add(key, fill, rim);
+    for (const def of (AV.KNIGHT_CHESTS || [])) {
+      const c = chest(def);
+      c.grp.position.set(def.x * S, H3(def.x, def.y) + 0.06, def.y * S);
+      c.grp.scale.setScalar(1.45); // moderate, but reads from a far shot
+      c.grp.rotation.y = Math.atan2(camp.x - def.x, camp.y - def.y); // face camp
+      scene.add(c.grp);
+      knightChestMeshes.push(c);
+    }
+    window.__knightChests = knightChestMeshes.length;
+  };
+
+  const animate = (g, t) => {
+    for (let i = 0; i < knightChestMeshes.length; i++) {
+      const c = knightChestMeshes[i];
+      const st = g.knightChests && g.knightChests[i];
+      const openT = st ? st.openT : 0;
+      const ease = 1 - Math.pow(1 - openT, 3);
+      c.lid.rotation.x = -0.38 - ease * 1.55;
+      const taken = Math.max(0, (openT - 0.68) / 0.32);
+      c.piece.position.y = c.baseY + Math.sin(t * 1.7 + i * 1.3) * 0.13 + ease * 1.15;
+      c.piece.rotation.y = t * 0.55 + i * 0.8;
+      const sc = Math.max(0.001, 1.38 * (1 - taken));
+      c.piece.scale.setScalar(sc);
+      c.piece.visible = taken < 1;
+      c.beam.material.opacity = 0.13 * (1 - ease) * (0.85 + Math.sin(t * 2.4 + i) * 0.15);
+      c.beam.visible = openT < 0.98;
+      c.ring.material.opacity = (0.62 + Math.sin(t * 2.8 + i * 1.7) * 0.28) * (1 - ease * 0.75);
+      c.glowPlane.material.opacity = 0.92 * (1 - ease * 0.85);
+    }
+  };
+  return { buildAll, animate };
+})();
+
+
 function* buildScene(g) {
   if (window.AV_MODELS) { window.__load && window.__load(0.03, '📦 加载模型资源…'); while (!modelsReady) yield; }
   scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0xcfe8ff, 950, 2900);
+  scene.fog = new THREE.Fog(0xcfe8ff, 260, 1600); // near enough to haze the far ranges, far enough to keep gameplay crisp
   hemi = new THREE.HemisphereLight(0xcfe6ff, 0x5a7d4a, 0.85); scene.add(hemi);
   sun = new THREE.DirectionalLight(0xfff2d8, 1.9);
   sun.castShadow = true;
@@ -950,6 +1290,7 @@ function* buildScene(g) {
     const treePts = [], rockPts = [], grassPts = [];
     const clear = (x, y, roadD) => AV.roadDist(x, y) > roadD && AV.riverDist(x, y) > 125 &&
       AV.LANDMARKS.every(l => Math.hypot(l.x - x, l.y - y) > 300) &&
+      (AV.KNIGHT_CHESTS || []).every(c => Math.hypot(c.x - x, c.y - y) > 165) &&
       x > AV.BOUND + 40 && y > AV.BOUND + 40 && x < AV.WORLD.w - AV.BOUND - 40 && y < AV.WORLD.h - AV.BOUND - 40 &&
       !AV.CLIFFS.some(c => Math.hypot(c.x - x, c.y - y) < c.r + 120) &&
       !g.world.ponds.some(p => Math.hypot((x - p.x) / p.rx, (y - p.y) / p.ry) < 1.25);
@@ -1075,106 +1416,274 @@ function* buildScene(g) {
     }
   }
   yield;
+  KC.buildAll(scene, AV.SPAWN_CAMP || { x: 820, y: 2500 });
+  yield;
   const rng = AV.makeRng(777);
-  // ---- Butcher Hero style boundary: continuous high mountain cliff wall ----
+  // ---- Natural boundary ranges: layered, noise-displaced mountain ridges
+  // wrapping all four sides of the vale (no flat cliff wall, no bare cones).
+  // Each side is a ribbon heightfield: 11 cross-section rows climb from a
+  // grassy foothill toe inside the play clamp, through scrub and stratified
+  // rock, to snow-dusted summits and two far silhouette ranges whose vertex
+  // colours are pre-faded toward sky blue (baked aerial perspective), so the
+  // horizon reads as ridge behind ridge dissolving into haze. Pine forest
+  // and boulders are instanced onto the slopes up to the vegetation line.
   window.__springFx = [];
   {
     const B = AV.BOUND || 320, W = AV.WORLD.w, Hh = AV.WORLD.h;
-    const cGrass = new THREE.Color('#6dc248'), cRockTop = new THREE.Color('#bcc9d8'), cRockBot = new THREE.Color('#9eacbe');
-    const posArr = [], colArr = [];
-    const pushTri = (a, b, c, col) => {
-      posArr.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
-      colArr.push(col.r, col.g, col.b, col.r, col.g, col.b, col.r, col.g, col.b);
-    };
-    const pushQuad = (a, b, c, d, colA, colB) => {
-      // a,b bottom (bot color), c,d top (top color)
-      pushTri(a, b, c, colB); pushTri(b, d, c, colB);
-      pushTri(c, b, a, colB); pushTri(c, d, b, colB); // double-sided safe for inside/outside winding
-    };
-    // Build inner-facing sloped cliff segments along 4 sides of rectangle [B, W-B]
-    const sides = [
-      { n: 28, pt: t => [B, t] },                         // left side x=B
-      { n: 28, pt: t => [W - B, W - t] },                 // right side x=W-B
-      { n: 34, pt: t => [t, B] },                         // top side y=B
-      { n: 34, pt: t => [W - t, Hh - B] },                // bottom side y=H-B
+    const mrng = AV.makeRng(20261227);
+    // cross-section: [outward game units from the boundary line, base height
+    // in three units, aerial-perspective fade toward sky blue]
+    const ROWS = [
+      [-150, -7, 0], [-70, -2.5, 0], [-18, 1.6, 0], [34, 7, 0.02],
+      [92, 15, 0.05], [152, 25, 0.10], [218, 36, 0.17], [300, 47, 0.27],
+      [410, 58, 0.40], [560, 70, 0.55], [760, 82, 0.70],
     ];
-    sides.forEach((sd, si) => {
-      const lenW = (si < 2 ? Hh - 2 * B : W - 2 * B);
-      for (let i = 0; i < sd.n; i++) {
-        const t0 = (i / sd.n) * lenW - 4, t1 = ((i + 1) / sd.n) * lenW + 4; // overlap 4 game units, no gaps
-        const [gx0, gy0] = sd.pt(t0), [gx1, gy1] = sd.pt(t1);
-        const hBase = 21 + Math.sin(i * 0.83 + si * 2.1) * 2.4 + Math.sin(i * 0.31 + si) * 1.6;
-        const h0 = hBase, h1 = 21 + Math.sin((i + 1) * 0.83 + si * 2.1) * 2.4 + Math.sin((i + 1) * 0.31 + si) * 1.6;
-        // outward normal (away from map centre): compute direction toward world edge
-        let ox = 0, oz = 0;
-        if (si === 0) ox = -1; else if (si === 1) ox = 1; else if (si === 2) oz = -1; else oz = 1;
-        const footOff = -4;  // game units relative to B (x=B+4 for left wall -> foot slightly outside play clamp)
-        const topOut = 42;   // top slopes outward by 42 game units -> steep rock face
-        const outerTop = 300; // plateau extends outward 300 game units, higher ridgeline
-        const to3 = (gx, gy, hgt) => [(gx * S), (H3(gx, gy) * 0 + hgt), (gy * S)];
-        const bx0 = gx0 - ox * 0 + (si === 0 ? -footOff : si === 1 ? footOff : 0);
-        // Inner foot sits at B offset by +6 inward so player clamped at B+14 never clips into rock
-        const fx0 = gx0 + (si === 0 ? 6 : si === 1 ? -6 : 0), fz0 = gy0 + (si === 2 ? 6 : si === 3 ? -6 : 0);
-        const fx1 = gx1 + (si === 0 ? 6 : si === 1 ? -6 : 0), fz1 = gy1 + (si === 2 ? 6 : si === 3 ? -6 : 0);
-        const tx0 = fx0 + ox * topOut, tz0 = fz0 + oz * topOut, tx1 = fx1 + ox * topOut, tz1 = fz1 + oz * topOut;
-        const ex0 = fx0 + ox * outerTop, ez0 = fz0 + oz * outerTop, ex1 = fx1 + ox * outerTop, ez1 = fz1 + oz * outerTop;
-        const A0 = [(fx0)*S, -4, (fz0)*S], A1 = [(fx1)*S, -4, (fz1)*S];
-        const C0 = [tx0*S, h0, tz0*S], C1 = [tx1*S, h1, tz1*S];
-        const E0 = [ex0*S, h0 + 6, ez0*S], E1 = [ex1*S, h1 + 6, ez1*S];
-        // Inner rock face (steep, grey-blue, lighter at top darker at foot)
-        pushTri(A0, A1, C1, cRockBot); pushTri(A0, C1, C0, cRockBot);
-        // blend upper face lighter: overlay upper trapezoid in lighter colour not needed; vertex grad below
-        // Top grassy slope from inner top up to outer ridge
-        pushTri(C0, C1, E1, cGrass); pushTri(C0, E1, E0, cGrass);
-        // Outer & end caps (in case camera pans near corners)
-        pushTri(A0, C0, A1, cRockBot); pushTri(A1, C0, C1, cRockBot);
+    const cGrass = new THREE.Color('#55883c'), cGrassDry = new THREE.Color('#8aa653'),
+      cScrub = new THREE.Color('#5f7340'), cRockD = new THREE.Color('#59503f'),
+      cRockL = new THREE.Color('#8f8672'), cRockWarm = new THREE.Color('#8a6f56'),
+      cSnow = new THREE.Color('#f4f9fc'), cAerial = new THREE.Color('#bcd6ec');
+    const mtnTrees = [], mtnRocks = []; // {x,z (three units), y height, k scale, hue, snow}
+    // Ridge height at (side, distance along side, row): long undulation +
+    // crag noise + occasional summits on the high rows.
+    const ridgeH = (si, t, ri) => {
+      const base = ROWS[ri][1];
+      if (ri < 2) return base;
+      const n1 = AV.fbm(t * 0.0011 + si * 17.3, ri * 3.7 + si * 5.1);
+      const n2 = AV.fbm(t * 0.0042 + si * 29.7, ri * 7.9 + si * 2.3);
+      const peak = Math.pow(Math.max(0, AV.fbm(t * 0.0016 + si * 41.2, 9.4 + ri * 1.3) - 0.42) / 0.58, 1.6);
+      const h = base * (0.60 + n1 * 0.66) + (n2 - 0.5) * (2.4 + ri * 1.6)
+        + peak * (ri >= 4 ? (ri - 3) * 4.4 : 0);
+      return Math.max(base * 0.36, h);
+    };
+    // World position (game units) of a ribbon vertex; lateral + along-track
+    // noise breaks the grid so spurs and gullies wander like real ranges.
+    const sidePt = (si, t, ri) => {
+      let s = ROWS[ri][0];
+      if (ri >= 2) s += (AV.fbm(t * 0.0028 + si * 13.1, ri * 11.7) - 0.5) * 58;
+      const tt = ri >= 2 ? t + (AV.fbm(t * 0.0035 + si * 7.9, ri * 5.3) - 0.5) * 30 : t;
+      if (si === 0) return [B - s, B + tt];
+      if (si === 1) return [W - B + s, Hh - B - tt];
+      if (si === 2) return [B + tt, B - s];
+      return [W - B - tt, Hh - B + s];
+    };
+    const sideLen = si => (si < 2 ? Hh - 2 * B : W - 2 * B);
+    const _c = new THREE.Color();
+    const mtnColor = (si, t, ri, h, gx, gy, out) => {
+      const n = AV.fbm(t * 0.006 + si * 7.7, ri * 4.3 + h * 0.05);
+      const nBig = AV.fbm(t * 0.0013 + si * 3.1, ri * 1.7);
+      const biome = AV.biomeAt(Math.max(0, Math.min(W - 1, gx)), Math.max(0, Math.min(Hh - 1, gy))).id;
+      // vegetation / snow lines wander with noise and biome (frost side is
+      // snowier, ember side warmer bare rock, marsh side greener)
+      let veg = 17.5 + (nBig - 0.5) * 10, snowLine = 53 + (nBig - 0.5) * 12;
+      if (biome === 'frost') { veg -= 6; snowLine -= 14; }
+      else if (biome === 'ember') { veg -= 4; snowLine += 9; }
+      else if (biome === 'marsh' || biome === 'meadow') { veg += 2.5; }
+      if (h < veg) {
+        out.copy(cGrass).lerp(cGrassDry, n * 0.85);
+        const scrubT = Math.max(0, (h - (veg - 5)) / 5);
+        out.lerp(cScrub, scrubT * 0.75);
+      } else {
+        const band = 0.5 + 0.5 * Math.sin(h * 0.82 + n * 4.5); // strata
+        out.copy(cRockD).lerp(cRockL, band * 0.5 + n * 0.35);
+        if (biome === 'ember') out.lerp(cRockWarm, 0.45);
+        out.lerp(cScrub, Math.max(0, 1 - (h - veg) / 6) * 0.4); // scree fringe
       }
-    });
-    // Vertex-colour gradient pass: darken lower vertices of inner rock face for ground contact shadow
-    for (let k = 0; k < posArr.length; k += 3) {
-      if (colArr[k] > colArr[k+1] * 0.5 && Math.abs(colArr[k] - 0.737) < 0.04) {
-        const yy = posArr[k + 1];
-        const f = Math.max(0.78, Math.min(1.05, 0.78 + yy / 65));
-        colArr[k] *= f; colArr[k+1] *= f; colArr[k+2] *= f;
+      if (h > snowLine)
+        out.lerp(cSnow, Math.min(1, (h - snowLine) / 9) * (0.5 + 0.5 * n));
+      out.lerp(cAerial, ROWS[ri][2]); // far ranges dissolve into haze
+      const shade = 0.92 + n * 0.16;
+      out.r *= shade; out.g *= shade; out.b *= shade;
+      return out;
+    };
+    const posArr = [], colArr = [];
+    const pushV = (gx, gy, h, col) => {
+      posArr.push(gx * S, h, gy * S);
+      colArr.push(col.r, col.g, col.b);
+    };
+    for (let si = 0; si < 4; si++) {
+      const len = sideLen(si), ext = 640, step = 46;
+      const cols = Math.ceil((len + ext * 2) / step) + 1;
+      // vertex grid [col][row] so neighbouring quads share displaced verts
+      const grid = [];
+      for (let ci = 0; ci < cols; ci++) {
+        const t = -ext + ci * step, colVerts = [];
+        for (let ri = 0; ri < ROWS.length; ri++) {
+          const [gx, gy] = sidePt(si, t, ri);
+          let h = ridgeH(si, t, ri);
+          // corner massifs: ranges swell where they wrap the corners
+          const cornerD = Math.min(Math.abs(t), Math.abs(t - len));
+          if (ri >= 3 && cornerD < 420) h *= 1 + (1 - cornerD / 420) * 0.22;
+          colVerts.push([gx, gy, h, t]);
+        }
+        grid.push(colVerts);
+      }
+      for (let ci = 0; ci < cols - 1; ci++) {
+        for (let ri = 0; ri < ROWS.length - 1; ri++) {
+          const a = grid[ci][ri], b = grid[ci + 1][ri], c = grid[ci + 1][ri + 1], d = grid[ci][ri + 1];
+          const ft = 0.92 + (((Math.sin(ci * 127.1 + ri * 311.7 + si * 74.7) * 43758.5453) % 1) + 1) % 1 * 0.16;
+          const ca = mtnColor(si, a[3], ri, a[2], a[0], a[1], new THREE.Color()).multiplyScalar(ft);
+          const cb = mtnColor(si, b[3], ri, b[2], b[0], b[1], new THREE.Color()).multiplyScalar(ft);
+          const cc = mtnColor(si, c[3], ri + 1, c[2], c[0], c[1], new THREE.Color()).multiplyScalar(ft);
+          const cd = mtnColor(si, d[3], ri + 1, d[2], d[0], d[1], new THREE.Color()).multiplyScalar(ft);
+          // alternate diagonal so facets don't stripe along the range
+          if ((ci + ri) % 2) { pushV(...a.slice(0, 3), ca); pushV(...b.slice(0, 3), cb); pushV(...c.slice(0, 3), cc);
+                               pushV(...a.slice(0, 3), ca); pushV(...c.slice(0, 3), cc); pushV(...d.slice(0, 3), cd); }
+          else { pushV(...a.slice(0, 3), ca); pushV(...b.slice(0, 3), cb); pushV(...d.slice(0, 3), cd);
+                 pushV(...b.slice(0, 3), cb); pushV(...c.slice(0, 3), cc); pushV(...d.slice(0, 3), cd); }
+        }
       }
     }
-    const wallGeo = new THREE.BufferGeometry();
-    wallGeo.setAttribute('position', new THREE.Float32BufferAttribute(posArr, 3));
-    wallGeo.setAttribute('color', new THREE.Float32BufferAttribute(colArr, 3));
-    wallGeo.computeVertexNormals();
-    const wallMesh = new THREE.Mesh(wallGeo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
-    wallMesh.castShadow = true; wallMesh.receiveShadow = true;
-    scene.add(wallMesh);
-    window.__mtnInsts = [wallMesh];
+    const mtnGeo = new THREE.BufferGeometry();
+    mtnGeo.setAttribute('position', new THREE.Float32BufferAttribute(posArr, 3));
+    mtnGeo.setAttribute('color', new THREE.Float32BufferAttribute(colArr, 3));
+    mtnGeo.computeVertexNormals();
+    const mtnMesh = new THREE.Mesh(mtnGeo,
+      new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }));
+    mtnMesh.castShadow = true; mtnMesh.receiveShadow = true;
+    mtnMesh.userData.dynamic = true;
+    scene.add(mtnMesh);
+
+    // Slope dressing: pines below the vegetation line, boulders above it,
+    // sampled from the same ridge function so they sit on the surface.
+    const treeTarget = qLevel === 0 ? 340 : 980, rockTarget = qLevel === 0 ? 150 : 430;
+    let guard = 0;
+    while (mtnTrees.length < treeTarget && guard++ < treeTarget * 16) {
+      const si = (mrng() * 4) | 0, len = sideLen(si);
+      const t = -160 + mrng() * (len + 320);
+      const ri = 2 + Math.floor(Math.pow(mrng(), 1.35) * 4); // rows 2..5, denser low
+      const [gx, gy] = sidePt(si, t, ri);
+      const h = ridgeH(si, t, ri);
+      const biome = AV.biomeAt(Math.max(0, Math.min(W - 1, gx)), Math.max(0, Math.min(Hh - 1, gy))).id;
+      const veg = biome === 'frost' ? 11.5 : biome === 'ember' ? 12.5 : 19;
+      if (h > veg || h < 0.4) continue;
+      if (AV.fbm(gx * 0.0016 + 71, gy * 0.0016) < 0.34) continue; // forest clumps + clearings
+      mtnTrees.push({ x: gx * S, z: gy * S, y: h - 0.35, k: 3.1 + mrng() * 3.3,
+        hue: mrng(), snow: biome === 'frost', fade: ROWS[ri][2] });
+    }
+    guard = 0;
+    while (mtnRocks.length < rockTarget && guard++ < rockTarget * 16) {
+      const si = (mrng() * 4) | 0, len = sideLen(si);
+      const t = -120 + mrng() * (len + 240);
+      const ri = 3 + Math.floor(mrng() * 5); // rows 3..7
+      const [gx, gy] = sidePt(si, t, ri);
+      const h = ridgeH(si, t, ri);
+      if (h < 3.5) continue;
+      mtnRocks.push({ x: gx * S, z: gy * S, y: h - 1.15, k: 1.4 + mrng() * 2.4,
+        hue: mrng(), fade: ROWS[ri][2] });
+    }
 
     // Far sea plane around the whole vale (outside the mountain ring)
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(16000, 16000),
-      new THREE.MeshLambertMaterial({ color: '#3e85c9' }));
+      new THREE.MeshLambertMaterial({ color: '#5b93c4' }));
     sea.rotation.x = -Math.PI / 2; sea.position.set(W * S / 2, -13, Hh * S / 2);
     scene.add(sea);
 
-    // Interior flat-topped cliff plateaus: grey-blue rock sides + grass/snow tops
-    const sideMat = new THREE.MeshLambertMaterial({ color: '#aebdcd' });
+    // Interior cliff massifs: noise-displaced polar heightfields with grassy
+    // or snowy tops, stratified rock flanks and trees on the shoulders —
+    // the same language as the boundary ranges, not bare grey cylinders.
+    const cliffPos = [], cliffCol = [];
     for (const c of (AV.CLIFFS || [])) {
       const isSnow = AV.biomeAt(c.x, c.y).id === 'frost';
-      const topMat = new THREE.MeshLambertMaterial({ color: isSnow ? '#eff7fd' : '#70c54b' });
-      const grp = new THREE.Group();
-      const hMain = 17;
-      const mainGeo = new THREE.CylinderGeometry(c.r * S * 0.76, c.r * S * 0.98, hMain, 12);
-      const main = new THREE.Mesh(mainGeo, [sideMat, topMat, sideMat]);
-      main.position.y = hMain / 2 - 0.8; main.castShadow = true; main.receiveShadow = true;
-      grp.add(main);
-      // 3 staggered secondary flat-top rock towers hugging the inside of collision circle
-      for (let k = 0; k < 3; k++) {
-        const a = k * 2.094 + (c.x % 7) * 0.4, dist = c.r * S * 0.36;
-        const rr = c.r * S * (0.44 + (k % 2) * 0.08), hh = 13.5 + (k * 1.7 % 4);
-        const m2 = new THREE.Mesh(new THREE.CylinderGeometry(rr * 0.78, rr, hh, 10), [sideMat, topMat, sideMat]);
-        m2.position.set(Math.cos(a) * dist, hh / 2 - 0.5, Math.sin(a) * dist);
-        m2.castShadow = true; m2.receiveShadow = true; grp.add(m2);
+      const Hc = (c.h || 24) * 0.8, baseY = H3(c.x, c.y) - 0.4;
+      const seed = c.x * 0.013 + c.y * 0.007;
+      const RF = [0, 0.24, 0.45, 0.64, 0.81, 0.95, 1.08, 1.22];
+      const HF = [1, 0.98, 0.91, 0.77, 0.56, 0.31, 0.11, -0.07];
+      const SECT = 34, rings = [];
+      for (let ri = 0; ri < RF.length; ri++) {
+        const ring = [];
+        for (let si2 = 0; si2 < SECT; si2++) {
+          const a = (si2 / SECT) * Math.PI * 2;
+          const wob = ri === 0 ? 0 : (AV.fbm(Math.cos(a) * 1.9 + seed, Math.sin(a) * 1.9 + ri * 2.6) - 0.5) * 0.52;
+          const r = c.r * RF[ri] * (1 + wob);
+          const spur = AV.fbm(Math.cos(a) * 2.7 + seed * 3, Math.sin(a) * 2.7 + ri * 1.4);
+          let h = Hc * HF[ri] + (ri === 0 || ri === RF.length - 1 ? 0 : (spur - 0.5) * Hc * 0.44);
+          ring.push([c.x + Math.cos(a) * r, c.y + Math.sin(a) * r, baseY + h, a, spur]);
+        }
+        rings.push(ring);
       }
-      grp.position.set(c.x * S, H3(c.x, c.y) - 0.15, c.y * S);
-      scene.add(grp);
+      const cliffColor = (ri, v, out) => {
+        const hf = HF[ri], n = v[4];
+        if (hf > 0.72) { // top: meadow grass or snowfield, patchy
+          out.copy(isSnow ? cSnow : cGrass).lerp(isSnow ? cRockL : cGrassDry, n * (isSnow ? 0.35 : 0.7));
+          out.lerp(cRockL, Math.max(0, n - 0.56) * 1.15); // exposed rock patches on the top
+          if (!isSnow) out.lerp(cScrub, Math.max(0, 0.85 - hf) * 1.6);
+        } else if (hf > 0.2) { // rock flank with strata + scrub ledges
+          const band = 0.5 + 0.5 * Math.sin(v[2] * 0.9 + n * 4);
+          out.copy(cRockD).lerp(cRockL, band * 0.5 + n * 0.35);
+          out.lerp(isSnow ? cSnow : cScrub, Math.max(0, n - 0.58) * (isSnow ? 0.45 : 1.1));
+        } else { // foot: scrubby apron blending into the vale floor
+          out.copy(cScrub).lerp(cGrass, n * 0.8);
+          out.lerp(cRockL, Math.max(0, n - 0.66) * 1.4);
+        }
+        const shade = 0.92 + n * 0.16;
+        out.r *= shade; out.g *= shade; out.b *= shade;
+        return out;
+      };
+      const pushC = (v, col) => { cliffPos.push(v[0] * S, v[2], v[1] * S); cliffCol.push(col.r, col.g, col.b); };
+      for (let ri = 0; ri < RF.length - 1; ri++) {
+        for (let si2 = 0; si2 < SECT; si2++) {
+          const sj = (si2 + 1) % SECT;
+          const a = rings[ri][si2], b = rings[ri][sj], cc = rings[ri + 1][sj], d = rings[ri + 1][si2];
+          const ft2 = 0.92 + (((Math.sin(si2 * 157.3 + ri * 269.5 + seed * 91.7) * 28001.8384) % 1) + 1) % 1 * 0.16;
+          const ca = cliffColor(ri, a, new THREE.Color()).multiplyScalar(ft2), cb = cliffColor(ri, b, new THREE.Color()).multiplyScalar(ft2);
+          const ccc = cliffColor(ri + 1, cc, new THREE.Color()).multiplyScalar(ft2), cd = cliffColor(ri + 1, d, new THREE.Color()).multiplyScalar(ft2);
+          if ((si2 + ri) % 2) { pushC(a, ca); pushC(b, cb); pushC(cc, ccc); pushC(a, ca); pushC(cc, ccc); pushC(d, cd); }
+          else { pushC(a, ca); pushC(b, cb); pushC(d, cd); pushC(b, cb); pushC(cc, ccc); pushC(d, cd); }
+        }
+      }
+      // shoulder + summit trees and boulders (visual only; collision circle
+      // in systems.js still guards the whole massif)
+      const nTrees = qLevel === 0 ? 9 : 26;
+      for (let k = 0; k < nTrees; k++) {
+        const ri = 1 + ((mrng() * 4) | 0), si2 = (mrng() * SECT) | 0;
+        const v = rings[ri][si2];
+        mtnTrees.push({ x: v[0] * S, z: v[1] * S, y: v[2] - 0.35, k: 2.7 + mrng() * 2.6,
+          hue: mrng(), snow: isSnow, fade: 0 });
+      }
+      for (let k = 0; k < (qLevel === 0 ? 4 : 11); k++) {
+        const ri = 3 + ((mrng() * 3) | 0), si2 = (mrng() * SECT) | 0;
+        const v = rings[ri][si2];
+        mtnRocks.push({ x: v[0] * S, z: v[1] * S, y: v[2] - 0.5, k: 1.3 + mrng() * 2.2,
+          hue: mrng(), fade: 0 });
+      }
     }
+    if (cliffPos.length) {
+      const cliffGeo = new THREE.BufferGeometry();
+      cliffGeo.setAttribute('position', new THREE.Float32BufferAttribute(cliffPos, 3));
+      cliffGeo.setAttribute('color', new THREE.Float32BufferAttribute(cliffCol, 3));
+      cliffGeo.computeVertexNormals();
+      const cliffMesh = new THREE.Mesh(cliffGeo,
+        new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }));
+      cliffMesh.castShadow = true; cliffMesh.receiveShadow = true;
+      cliffMesh.userData.dynamic = true;
+      scene.add(cliffMesh);
+    }
+
+    // One instanced draw each for all mountain pines / snow pines / boulders
+    const dummyM = new THREE.Object3D(), colM = new THREE.Color();
+    const instMatM = new THREE.MeshLambertMaterial({ color: '#ffffff', vertexColors: true });
+    const buildInst = (pts, geoName, fallbackGeo, fallbackMat) => {
+      if (!pts.length) return null;
+      const geo = bakedGeometry(geoName);
+      const inst = new THREE.InstancedMesh(geo || fallbackGeo, geo ? instMatM : fallbackMat, pts.length);
+      pts.forEach((p, i) => {
+        dummyM.position.set(p.x, p.y, p.z);
+        dummyM.scale.set(p.k, p.k * (0.9 + p.hue * 0.3), p.k);
+        dummyM.rotation.set(0, p.hue * 6.283, 0);
+        dummyM.updateMatrix(); inst.setMatrixAt(i, dummyM.matrix);
+        colM.set('#ffffff').offsetHSL((p.hue - 0.5) * 0.02, 0, (p.hue - 0.5) * 0.07);
+        colM.lerp(cAerial, (p.fade || 0) * 0.55);
+        inst.setColorAt(i, colM);
+      });
+      inst.castShadow = qLevel > 0; inst.receiveShadow = false;
+      inst.computeBoundingSphere(); scene.add(inst);
+      return inst;
+    };
+    const pineI = buildInst(mtnTrees.filter(p => !p.snow), 'pine', GEO.cone, MAT('#2f6b3a'));
+    const snowPineI = buildInst(mtnTrees.filter(p => p.snow), 'pine_snow', GEO.cone, MAT('#7fae9d'));
+    const rockI2 = buildInst(mtnRocks, 'rock', GEO.dod, MAT('#8d97a3'));
+    window.__mtnInsts = [mtnMesh, pineI, snowPineI, rockI2].filter(Boolean);
+    window.__mtnStats = { trees: mtnTrees.length, rocks: mtnRocks.length, tris: posArr.length / 9 };
 
     // Circular healing springs (circle + fountain water column + rings + rising drops)
     const rimMat = new THREE.MeshLambertMaterial({ color: '#eef3f8' });
@@ -1610,6 +2119,7 @@ AV.drawWorld = (ctx, g, view) => {
     const glCanvas = document.getElementById('gl');
     renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: qLevel >= 2, stencil: false, powerPreference: qLevel===0?'low-power':'high-performance', failIfMajorPerformanceCaveat:false });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.14;
     camera = new THREE.PerspectiveCamera(50, view.w / Math.max(1, view.h), 0.5, 2200);
     glCanvas.addEventListener('webglcontextlost',e=>{e.preventDefault();webglFailed=true;});
   }
@@ -1700,7 +2210,7 @@ AV.drawWorld = (ctx, g, view) => {
     atmoSun.lerp(new THREE.Color(plan.sun), 0.04);
     atmoHemi.lerp(new THREE.Color(plan.hemi), 0.04);
     scene.fog.color.copy(sky).lerp(new THREE.Color('#dceeff'), 0.25);
-    scene.fog.near = 1100; scene.fog.far = 3200;
+    scene.fog.near = 260; scene.fog.far = 1600;
     sun.color.copy(atmoSun).lerp(new THREE.Color('#fff5e6'), 0.45);
     hemi.color.set('#dcecff'); hemi.groundColor.set('#78a85e');
   }
@@ -1927,6 +2437,7 @@ AV.drawWorld = (ctx, g, view) => {
       });
     }
   }
+  KC.animate(g, g.time || 0);
   renderer.render(scene, camera);
 
   // ---- 2D overlay: compact labels, city-game style ----

@@ -144,6 +144,14 @@ const boot = () => {
       g.stats.bosses = 15;
       AV.LANDMARKS.forEach(l => g.stats.discovered.add(l.id));
       g.stats.chopped = 214; g.stats.slain = 37; g.stats.absorbed = 349; g.playTime = 1732;
+    } else if (name === 'knight') {
+      // Far view over the camp: the eight knight panoply chests scattered
+      // round the spawn, gold beams up, village and road behind.
+      g.screen = 'play'; g.questIdx = 0; g.dayT = 0.44; g.weather = 'clear';
+      p.x = 820; p.y = 2565; p.aim = -Math.PI / 2; p.angle = -Math.PI / 2; p.face = 1; p.level = 3;
+      g.cam.x = 820; g.cam.y = 2405; g.cam.zoomF = 0.78; g.camSet = true;
+      setAttrs({ STR: 22, VIT: 18, SPD: 16, ARM: 20, MAG: 14, LUK: 12 });
+      g.toast = { title: '🗝 骑士装备宝箱 ×8', sub: '散落在营地四周 · 走近开箱', icon: 'chest', t: 0.4 };
     } else if (name === 'bag' || name === 'bagdetail') {
       g.screen = 'bag'; g.questIdx = 6; g.dayT = 0.45; g.weather = 'clear';
       p.x = 2400; p.y = 1700; p.aim = 0.4; p.level = 9;
@@ -204,10 +212,15 @@ const boot = () => {
       g.dayT = 0.42;
       g.cam.yaw = 0; g.cam.pitch = 0.32; g.cam.menuMode = true;
       g.cam.x = hp0.x; g.cam.y = hp0.y;
-      if (input.consume('Enter') || input.consume('Space')) startRun();
+      // Start pressed while the world is still building is queued, not
+      // dropped: the run begins the moment loading finishes.
+      if (input.consume('Enter') || input.consume('Space')) g.wantStart = true;
+      if (g.wantStart && !g.loading) { g.wantStart = false; startRun(); }
       g.cam.menuMode = true;
       canvas.onclick = e => {
-        if (AV.touchButtonAt(e.clientX, e.clientY, view.w, view.h) === 'start') startRun();
+        if (AV.touchButtonAt(e.clientX, e.clientY, view.w, view.h) === 'start') {
+          if (g.loading) g.wantStart = true; else startRun();
+        }
       };
     } else if (g.screen === 'bag') {
       g.time += dt;
@@ -271,7 +284,11 @@ const boot = () => {
       if (input.consume('Enter') || input.consume('Space')) startRun();
     }
     g.__stick = input.stick;
-    draw();
+    // A throwing draw (WebGL hiccup on a phone) must never kill the loop:
+    // a dead loop leaves the menu button and Enter permanently unanswered.
+    try { draw(); } catch (err) {
+      if (!g.__drawErr) { g.__drawErr = true; console.error('draw', err); }
+    }
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

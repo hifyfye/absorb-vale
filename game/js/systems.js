@@ -32,6 +32,7 @@ AV.newGame = seed => {
     particles: [], floaters: [], orbs: [], combo: 0, comboT: 0, toast: null, banner: null,
     cam: { x: (AV.SPAWN_CAMP ? AV.SPAWN_CAMP.x : 820), y: (AV.SPAWN_CAMP ? AV.SPAWN_CAMP.y : 2500), zoom: 1.25, yaw: 0, pitch: 1.0472, zoomF: 1, sx: 0, sy: 0 },
     shake: 0, muted: false, demo: false, inSpring: null, unlockedGates: new Set(), gateWarnT: 0,
+    knightChests: (AV.KNIGHT_CHESTS || []).map(c => ({ ...c, opened: false, openT: 0 })),
   };
 };
 
@@ -344,6 +345,19 @@ AV.update = (g, input, dt, audio, view) => {
     g.weather = biome === 'frost' ? 'snow' : (Math.random() < 0.38 ? 'rain' : 'clear');
   }
 
+  // Knight panoply chests scattered round the camp: walk up, lid flies
+  // open, the piece is absorbed for a flat attribute gain.
+  if (g.knightChests) for (const c of g.knightChests) {
+    if (c.opened) { c.openT = Math.min(1, c.openT + dt * 1.6); continue; }
+    if (Math.hypot(p.x - c.x, p.y - c.y) < 105) {
+      c.opened = true; c.openT = 0.01;
+      p.attrs[c.attr] += c.gain; g.stats.absorbed += c.gain;
+      const meta = AV.attrById(c.attr);
+      g.toast = { title: `🗝 ${c.name}`, sub: `${c.en} · ${meta.icon} ${c.attr} +${c.gain}`, icon: 'chest', t: 0 };
+      g.floaters.push({ x: c.x, y: c.y, text: `${meta.icon} +${c.gain}`, color: '#ffd166', big: true, t: 0, life: 1.4, screenRise: true, ox: 0 });
+      if (audio && audio.gate) audio.gate();
+    }
+  }
   const hpCap = AV.maxHp(p);
   p.hp = Math.min(hpCap, p.hp + AV.statRegen(p) * dt);
   const spr = AV.inHealSpring ? AV.inHealSpring(p.x, p.y) : null;

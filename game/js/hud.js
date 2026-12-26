@@ -5,6 +5,10 @@ AV.rr=(ctx,x,y,w,h,r)=>{ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+
 // compass strip, the minimap (biomes, roads, landmarks, quest star), the big
 // quest banner, plus menu / full map / pause / victory settlement screens.
 'use strict';
+// Icon module loads after hud.js; stubs keep a missing/failed icon script
+// from throwing inside draw() and freezing the menu (bh-icons replaces them).
+AV.drawBhIcon = AV.drawBhIcon || (() => {});
+AV.bhBtn = AV.bhBtn || (() => {});
 
 const panel = (ctx, x, y, w, h, stroke) => {
   // Frosted dark-glass panel: drop shadow, gradient, inner highlight, gold rim.

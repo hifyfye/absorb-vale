@@ -13,11 +13,12 @@ them pays 15 permanent rewards — gear, region-attuned weapons and skills.
   centre facing the camera, village, forest, rocks and pond behind,
   title + 15 bosses / 5 regions / 12 landmarks / 18 quests line and the
   start button — character, world and content counts in one frame
-- **2-hook-lord** — mid-quest on the Dawnspire road: Knight hero with four
-  orbit weapons, hook aim pointer locked onto the huge VERDANT LORD
-  (nameplate, +40 VIT chip, HP bar), absorb orbs and +40 floater flying
-  in from a devoured boar, tower and spring behind, minimap and weapon
-  slots up — the hook-devour loop in one frame
+- **2-knight-chests** — far view over the spawn camp: the knight's panoply
+  (plumed helm, cuirass, pauldrons, gauntlets, greaves, longsword, kite
+  shield, wine cape) split into eight self-built treasure chests scattered
+  round the camp, arc lids ajar, gold beams and rings up, each piece
+  hovering over its chest; village, roads and pond behind, minimap and
+  weapon slots up — walk up to a chest to claim the piece (+6 attribute)
 - **3-ember-tyrant** — Ember Badlands at dusk: Forge Tyrant boss in its
   arena ring, stagger floater, banner reading Magma Cleaver +50% COUNTER
   (region weapon attunement), dead trees, ore and cactus chips overhead
@@ -94,6 +95,12 @@ them pays 15 permanent rewards — gear, region-attuned weapons and skills.
   ⬜ white x1.00 / 🟦 blue x1.12 / 🟪 purple x1.28 / 🟨 gold x1.50 real
   damage × attunement × weapon level; 5 boss + 5 night weapons, tier
   shown in HUD/tray/plates/blade
+- **Knight panoply chests** — eight procedurally built chests (arc lid,
+  iron bands, gold lock, rivets, wood-grain Canvas texture) scattered
+  round the spawn camp, each holding one piece of the knight set built
+  from Lathe/Extrude curved surfaces with Canvas-textured PBR materials,
+  a PMREM room environment, ACES tone mapping and a three-point light
+  rig over the camp; walk up to claim +6 of its attribute
 - **18-quest chain**, trail carts (E), weather, menu -> play ->
   map/pause -> victory settlement -> play again; death keeps your power
 

@@ -202,6 +202,19 @@ AV.makeReward = (kind, beast, isBoss, R, rand) => {
 };
 
 AV.SPAWN_CAMP = { x: 820, y: 2500 };
+// The knight's panoply, broken up and scattered in eight self-built
+// treasure chests around the spawn camp (moderate size, gold-lit so they
+// read from afar). Walk up to a chest to claim the piece and its attribute.
+AV.KNIGHT_CHESTS = [
+  { id: 'helmet',    name: '骑士头盔', en: 'Plumed Helm',    x: 820,  y: 2175, attr: 'ARM', gain: 6 },
+  { id: 'cuirass',   name: '骑士胸甲', en: 'Steel Cuirass',  x: 1085, y: 2275, attr: 'ARM', gain: 6 },
+  { id: 'sword',     name: '骑士长剑', en: 'Knight Longsword', x: 1185, y: 2520, attr: 'STR', gain: 6 },
+  { id: 'shield',    name: '骑士鸢盾', en: 'Kite Shield',    x: 1060, y: 2765, attr: 'VIT', gain: 6 },
+  { id: 'cape',      name: '酒红披风', en: 'Wine Cape',      x: 820,  y: 2865, attr: 'LUK', gain: 6 },
+  { id: 'boots',     name: '骑士铁鞋', en: 'Iron Greaves',   x: 555,  y: 2765, attr: 'SPD', gain: 6 },
+  { id: 'gauntlets', name: '骑士铁手套', en: 'Steel Gauntlets', x: 475, y: 2500, attr: 'STR', gain: 6 },
+  { id: 'pauldrons', name: '骑士肩甲', en: 'Layered Pauldrons', x: 565, y: 2255, attr: 'MAG', gain: 6 },
+];
 AV.HEAL_SPRINGS = [
   { x: 765, y: 2405, r: 56, main: true, name: 'Camp Spring' },
   { x: 960,  y: 860,  r: 60, main: false, name: 'Pinewatch Spring' },

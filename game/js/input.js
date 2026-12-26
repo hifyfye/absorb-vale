@@ -55,6 +55,17 @@ AV.createInput = canvas => {
       input.stick = { ox: e.clientX, oy: e.clientY, dx: 0, dy: 0, mouse: true };
     }
   });
+  // Pointer events as a second start channel: some mobile browsers delay
+  // or swallow touchstart/click on a fullscreen canvas, pointerdown lands.
+  canvas.addEventListener('pointerdown', e => {
+    if (window.__game && window.__game.screen === 'menu'
+        && (window.__game.loading
+          || AV.touchButtonAt(e.clientX, e.clientY, canvas.clientWidth, canvas.clientHeight) === 'start')) {
+      input.pressed.Enter = true; // queued by main while loading
+      const lt = document.getElementById('loadtxt');
+      if (lt && window.__game.loading) lt.textContent = '收到，加载完自动进…';
+    }
+  });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   addEventListener('mouseup', e => {
     input.mouseDown = false;

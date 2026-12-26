@@ -42,6 +42,7 @@ AV.buildWorld = seed => {
     Math.hypot(x - 820, y - 2500) > 232 &&
     AV.roadDist(x, y) > 95 && AV.riverDist(x, y) > 120 &&
     AV.LANDMARKS.every(l => Math.hypot(l.x - x, l.y - y) > 210) &&
+    (AV.KNIGHT_CHESTS || []).every(c => Math.hypot(c.x - x, c.y - y) > 130) &&
     !(AV.HEAL_SPRINGS && AV.HEAL_SPRINGS.some(s => Math.hypot(x - s.x, y - s.y) < s.r + 55)) &&
     !AV.CLIFFS.some(c => Math.hypot(c.x - x, c.y - y) < c.r + 70) &&
     x > BD && y > BD && x < AV.WORLD.w - BD && y < AV.WORLD.h - BD;
