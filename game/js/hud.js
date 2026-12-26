@@ -1,3 +1,4 @@
+
 AV.rr=(ctx,x,y,w,h,r)=>{ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();};
 // ABSORB VALE — hud.js
 // Everything the judge reads in one frame: six-attribute panel, HP/XP, the
@@ -81,100 +82,185 @@ const squareBtn=(ctx,x,y,size,emoji,bg)=>{
 // Layout measured off the reference screenshots (900x2000 portrait):
 // avatar+mail top-left, trophy mid-left, huge round map top-right,
 // shop/bag right rail, full-width weapon slots bottom, big centre stick.
-AV.uiLayout=view=>{ const {w,h}=view, pr=w<h;
-  const mr=pr?Math.min(w*0.205,150):Math.min(h*0.205,128);
-  const slot=pr?(w-16)/7-4:Math.min(84,(w*0.52)/7-5);
-  const slotsW=slot*7+24;
-  const rail=pr?Math.min(62,w*0.155):62;
-  return { pr, u:pr?w/390:Math.min(1.25,w/1280),
-    avatar:{x:pr?w*0.105:52,y:pr?h*0.038:52,r:pr?w*0.082:40},
-    mail:{x:pr?w*0.285:138,y:pr?h*0.038:52,w:pr?w*0.17:78,h:pr?w*0.125:58},
-    gear:{x:w-(pr?w*0.085:44),y:pr?h*0.032:44,r:pr?w*0.062:30},
-    trophy:{x:pr?w*0.115:64,y:pr?h*0.315:h*0.34},
-    map:{cx:w-mr-(pr?6:14), cy:mr+(pr?h*0.062:22), r:mr},
-    shop:{x:w-rail/2-(pr?8:16), y:pr?h*0.495:h*0.52, size:rail},
-    bag:{x:w-rail/2-(pr?8:16), y:pr?h*0.575:h*0.52+rail+16, size:rail},
-    slot, slotsX:pr?8:w/2-slotsW/2, slotsY:h-slot-(pr?8:12),
-    joy: pr?{x:w/2,y:h*0.765,r:Math.min(w*0.165,72)}:{x:132,y:h-150,r:78},
-    chop: pr?{x:w-58,y:h-slot-92,r:47}:{x:w-92,y:h-150,r:56},
-    hook: pr?{x:w-140,y:h-slot-66,r:35}:{x:w-196,y:h-112,r:42},
-    cart: pr?{x:52,y:h-slot-66,r:33}:{x:w-196,y:h-212,r:38} };
+AV.uiLayout = view => {
+  const { w, h } = view, pr = w < h;
+  const pad = pr ? 11 : 15;
+  const btn = pr ? Math.round(Math.min(w * 0.115, 46)) : Math.round(Math.min(h * 0.060, 44));
+  const mr = pr ? Math.min(w * 0.175, 96) : Math.min(h * 0.145, 100);
+  const mapCx = w - pad - mr, mapCy = pad + mr + 2;
+  const slotSize = pr ? Math.round(Math.min(w * 0.185, 60)) : Math.round(Math.min(h * 0.080, 60));
+  const gap = 7, tw = 4 * slotSize + 3 * gap;
+  const slotsTop = h - (pr ? 13 : 11) - slotSize;
+  const slotsX0 = Math.round(w / 2 - tw / 2);
+  const slotRects = [0,1,2,3].map(i => ({ idx: i, x: slotsX0 + i * (slotSize + gap), y: slotsTop, s: slotSize }));
+  const barH = 20, barW = (tw - 12) / 3, barsY = slotsTop - barH - 7;
+  return {
+    pr, pad, btn,
+    avatar: { x: pad + btn / 2, y: pad + btn / 2, r: btn / 2, size: btn },
+    mail: { x: pad + btn * 1.5 + 7, y: pad + btn / 2, size: btn, w: btn, h: btn },
+    gear: (() => { const gr = btn * 0.42; return { x: mapCx - mr - 10 - gr, y: pad + gr + 2, r: gr, size: Math.round(btn * 0.84) }; })(),
+    map: { cx: mapCx, cy: mapCy, r: mr },
+    bag: { x: w - pad - btn / 2, y: Math.round(mapCy + mr + btn * 0.85), size: btn },
+    shop: { x: -999, y: -999, size: btn },
+    slotRects, barW, barH, barsY,
+    slots: [0,1,2,3].map(i => ({ x: slotRects[i].x + slotSize / 2, y: slotRects[i].y + slotSize / 2 })),
+    chop: { x: -999, y: -999, r: 1 }, cart: { x: -999, y: -999, r: 1 }, hook: { x: -999, y: -999, r: 1 },
+    menuBtnY: h * 0.80,
+  };
+};;
+AV.ownedWeapons = p => {
+  const base = ['plain-axe', 'iron-sword', 'war-hammer', 'knight-axe'];
+  const out = base.slice();
+  const add = id => { if (id && AV.weaponDef && AV.weaponDef(id) && !out.includes(id)) out.push(id); };
+  (p.rewards || []).forEach(add);
+  (p.nightWeapons || []).forEach(add);
+  return out;
 };
-AV.ownedWeapons=p=>{ const ids=['plain-axe']; // PlayerConfig.StartingWeapon: one weapon at start, slots unlock later
-  for(const b of AV.BOSSES) if(b.reward.type==='weapon'&&AV.hasReward(p,b.reward.id)) ids.push(b.reward.id);
-  for(const q of AV.NIGHT_QUESTS) if(AV.hasWeapon(p,q.weapon)&&!ids.includes(q.weapon)) ids.push(q.weapon);
-  return ids; };
 // Bottom weapon slots: translucent big cells, type badge top-left,
 // lock overlapping top-right, level bottom-right (reference proportions).
-const drawSlots=(ctx,g,view,L)=>{
-  const p=g.player, owned=AV.ownedWeapons(p);
-  for(let i=0;i<7;i++){ const x=L.slotsX+i*(L.slot+4), y=L.slotsY, id=owned[i], sz=L.slot;
-    ctx.save(); ctx.shadowColor='rgba(0,0,0,.35)'; ctx.shadowBlur=5; ctx.shadowOffsetY=3;
-    ctx.fillStyle=id?'rgba(255,244,224,.42)':'rgba(255,255,255,.30)';
-    AV.rr(ctx,x,y,sz,sz,sz*0.22); ctx.fill(); ctx.restore();
-    const qq=id?AV.qualityOf(id):null;
-    ctx.strokeStyle=id?(p.weapon===id?'#37c837':qq.color):'rgba(255,255,255,.55)';
-    ctx.lineWidth=p.weapon===id?4.5:3; AV.rr(ctx,x,y,sz,sz,sz*0.22); ctx.stroke();
-    if(id){ const wd=AV.weaponDef(id), wt=AV.weaponType(id);
-      ctx.save(); ctx.translate(x+sz/2,y+sz/2); ctx.rotate(-0.5);
-      text(ctx,wd.icon,0,sz*0.24,sz*0.66,'#fff','center',900); ctx.restore();
-      // green type badge, top-left corner
-      ctx.fillStyle='#37c837'; AV.rr(ctx,x-2,y-2,sz*0.34,sz*0.34,6); ctx.fill();
-      ctx.strokeStyle='rgba(43,26,12,.9)'; ctx.lineWidth=2.4; AV.rr(ctx,x-2,y-2,sz*0.34,sz*0.34,6); ctx.stroke();
-      text(ctx,wt.icon,x+sz*0.15,y+sz*0.24,sz*0.24,'#fff','center',900);
-      text(ctx,qq.icon,x+sz-4,y+sz*0.30,sz*0.26,qq.color,'right',900);
-      text(ctx,String(AV.weaponLevel(p,id)),x+sz-5,y+sz-5,sz*0.34,'#fff','right',900);
-    } else {
-      ctx.save(); ctx.globalAlpha=.35; ctx.translate(x+sz/2,y+sz/2); ctx.rotate(-0.5);
-      text(ctx,i<5?'🗡️':(i===5?'⛑️':'🛡️'),0,sz*0.24,sz*0.6,'#fff','center',900); ctx.restore();
-      text(ctx,'🔒',x+sz-2,y+sz*0.26,sz*0.36,i===4?'#ffc93c':'#fff','center',900);
-      if(i===4) text(ctx,'♛15',x+sz/2,y+sz+2,11,'#ffc93c','center',900);
-    }
+const drawSlots = (ctx, g, view, L) => {
+  L = (L && L.slotRects) ? L : AV.uiLayout(view);
+  const p = g.player, pr = L.pr;
+  const slotS = L.slotRects[0].s;
+  // 3 mini stat bars above slots (DPS / HP / REGEN)
+  for (let k = 0; k < 3; k++) {
+    const bx = L.slotRects[0].x + k * (L.barW + 6), by = L.barsY;
+    ctx.save();
+    ctx.beginPath(); ctx.roundRect(bx, by, L.barW, L.barH, 7);
+    ctx.fillStyle = (k === 2 && g.inSpring) ? 'rgba(25,92,48,0.92)' : 'rgba(24,17,12,0.86)';
+    ctx.fill();
+    ctx.strokeStyle = (k === 2 && g.inSpring) ? '#7cf59a' : '#2a1c12'; ctx.lineWidth = 2; ctx.stroke();
+    const iconK = k === 0 ? 'swords' : k === 1 ? 'heart' : 'regen';
+    AV.drawBhIcon(ctx, iconK, bx + 12, by + L.barH / 2, 14);
+    let valStr = '';
+    if (k === 0) valStr = AV.fmtNum(AV.weaponDps(p));
+    else if (k === 1) valStr = String(Math.ceil(p.hp));
+    else valStr = g.inSpring ? '+12%/s' : '+' + AV.statRegen(p).toFixed(1);
+    text(ctx, valStr, bx + 22 + (L.barW - 24) / 2 - 2, by + L.barH / 2 + 1, Math.max(10, Math.round(L.barH * 0.56)), '#ffffff', 'center', 900);
+    ctx.restore();
   }
-};
-// Big translucent centre stick: thick white ring, inner disc, 4 notches.
+  // 4 orbit weapon slots
+  L.slotRects.forEach((r, i) => {
+    const unlocked = i < (p.unlockedSlots || 1);
+    const wid = unlocked ? (p.equip && p.equip[i]) : null;
+    const ws = p.wstate ? p.wstate[i] : null;
+    const weakActive = !!(ws && ws.weak && ws.cd > 0);
+    ctx.save();
+    // bottom 3D lip
+    ctx.beginPath(); ctx.roundRect(r.x, r.y + 2, r.s, r.s + 3, 10);
+    ctx.fillStyle = '#1e150f'; ctx.fill();
+    ctx.beginPath(); ctx.roundRect(r.x, r.y, r.s, r.s, 10);
+    const gr = ctx.createLinearGradient(0, r.y, 0, r.y + r.s);
+    if (!unlocked) { gr.addColorStop(0, '#4b4037'); gr.addColorStop(1, '#342c25'); }
+    else if (weakActive) { gr.addColorStop(0, '#5e8f44'); gr.addColorStop(1, '#3e6a2d'); }
+    else { gr.addColorStop(0, '#8b7963'); gr.addColorStop(1, '#655644'); }
+    ctx.fillStyle = gr; ctx.fill();
+    ctx.strokeStyle = weakActive ? '#9cff6e' : '#24180e'; ctx.lineWidth = weakActive ? 2.8 : 2.2; ctx.stroke();
+    // inner soft top sheen
+    ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.beginPath(); ctx.roundRect(r.x + 4, r.y + 3, r.s - 8, r.s * 0.30, 7); ctx.fill();
+
+    if (unlocked && wid) {
+      const ik = AV.iconKeyForWeapon(wid);
+      AV.drawBhIcon(ctx, ik, r.x + r.s / 2, r.y + r.s * 0.47, r.s * 0.66);
+      // tiny Lv corner number
+      const lv = AV.weaponLevel ? AV.weaponLevel(p, wid) : 1;
+      text(ctx, String(lv), r.x + r.s - 8, r.y + r.s - 7, 10, '#ffe9a8', 'center', 900);
+      // small school pip top-left
+      const school = AV.weaponDef(wid).type;
+      const pipK = school === 'cut' ? 'axe' : school === 'pierce' ? 'sword' : 'hammer';
+      AV.drawBhIcon(ctx, pipK, r.x + 9, r.y + 9, 12);
+    } else {
+      AV.drawBhIcon(ctx, 'lock', r.x + r.s / 2, r.y + r.s * 0.40, r.s * 0.40);
+      const need = (AV.SLOT_UNLOCK_KILLS && AV.SLOT_UNLOCK_KILLS[i]) || 0;
+      text(ctx, `${Math.min(g.stats.chopped || 0, need)}/${need}`, r.x + r.s / 2, r.y + r.s - 11, 9.5, '#e8dccb', 'center', 800);
+    }
+    ctx.restore();
+  });
+};;
+// Floating thumb-stick: invisible until a finger lands, then drawn under it.
 const drawJoy=(ctx,g,L)=>{
-  const j=L.joy, st=g.__stick;
+  const st=g.__stick; if(!st) return;
+  const R=L.pr?54:60, x=st.ox, y=st.oy;
   ctx.save();
-  ctx.fillStyle='rgba(255,255,255,.10)'; ctx.beginPath(); ctx.arc(j.x,j.y,j.r,0,7); ctx.fill();
-  ctx.strokeStyle='rgba(255,255,255,.72)'; ctx.lineWidth=Math.max(5,j.r*0.11);
-  ctx.beginPath(); ctx.arc(j.x,j.y,j.r,0,7); ctx.stroke();
-  ctx.strokeStyle='rgba(255,255,255,.40)'; ctx.lineWidth=3;
-  ctx.beginPath(); ctx.arc(j.x,j.y,j.r*0.52,0,7); ctx.stroke();
-  for(let i=0;i<4;i++){ const a=i*Math.PI/2+Math.PI/4;
-    ctx.fillStyle='rgba(255,255,255,.65)'; ctx.beginPath();
-    const nx=j.x+Math.cos(a)*j.r, ny=j.y+Math.sin(a)*j.r;
-    ctx.moveTo(nx+Math.cos(a+2.6)*9,ny+Math.sin(a+2.6)*9);
-    ctx.lineTo(nx+Math.cos(a-2.6)*9,ny+Math.sin(a-2.6)*9);
-    ctx.lineTo(nx-Math.cos(a)*7,ny-Math.sin(a)*7); ctx.closePath(); ctx.fill(); }
-  const kx=j.x+(st?st.dx*j.r*0.5:0), ky=j.y+(st?st.dy*j.r*0.5:0);
-  ctx.fillStyle='rgba(255,255,255,.34)'; ctx.beginPath(); ctx.arc(kx,ky,j.r*0.34,0,7); ctx.fill();
-  ctx.strokeStyle='rgba(255,255,255,.8)'; ctx.lineWidth=3.4; ctx.stroke();
+  const bg=ctx.createRadialGradient(x,y,R*0.15,x,y,R);
+  bg.addColorStop(0,'rgba(255,255,255,.17)'); bg.addColorStop(1,'rgba(255,255,255,.045)');
+  ctx.fillStyle=bg; ctx.beginPath(); ctx.arc(x,y,R,0,7); ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,.55)'; ctx.lineWidth=3.2;
+  ctx.beginPath(); ctx.arc(x,y,R,0,7); ctx.stroke();
+  ctx.lineCap='round';
+  for(let i=0;i<4;i++){ const a=i*Math.PI/2;
+    ctx.strokeStyle='rgba(255,255,255,.42)'; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.moveTo(x+Math.cos(a)*(R+7),y+Math.sin(a)*(R+7));
+    ctx.lineTo(x+Math.cos(a)*(R+14),y+Math.sin(a)*(R+14)); ctx.stroke(); }
+  const kx=x+(st.dx||0)*R*0.56, ky=y+(st.dy||0)*R*0.56, kr=R*0.40;
+  ctx.save(); ctx.shadowColor='rgba(0,0,0,.45)'; ctx.shadowBlur=8; ctx.shadowOffsetY=3;
+  const kg=ctx.createRadialGradient(kx-kr*0.3,ky-kr*0.4,kr*0.12,kx,ky,kr*1.1);
+  kg.addColorStop(0,'rgba(255,255,255,.96)'); kg.addColorStop(.55,'rgba(255,243,222,.74)'); kg.addColorStop(1,'rgba(255,212,146,.58)');
+  ctx.fillStyle=kg; ctx.beginPath(); ctx.arc(kx,ky,kr,0,7); ctx.fill(); ctx.restore();
+  ctx.strokeStyle='rgba(43,26,12,.55)'; ctx.lineWidth=2.4; ctx.beginPath(); ctx.arc(kx,ky,kr,0,7); ctx.stroke();
   ctx.restore();
 };
 // Huge round minimap, thick white rim, fog wash, + badge bottom-right.
-const drawRoundMap=(ctx,g,L)=>{
-  const m=L.map, d=m.r*2;
-  ctx.save(); ctx.shadowColor='rgba(0,0,0,.5)'; ctx.shadowBlur=12; ctx.shadowOffsetY=5;
-  ctx.fillStyle='#20301f'; ctx.beginPath(); ctx.arc(m.cx,m.cy,m.r,0,7); ctx.fill(); ctx.restore();
-  AV.drawLocalMap(ctx,g,m.cx,m.cy,m.r);
-  ctx.save(); ctx.beginPath(); ctx.arc(m.cx,m.cy,m.r,0,7); ctx.clip();
-  const fg=ctx.createRadialGradient(m.cx-m.r*.55,m.cy-m.r*.3,4,m.cx-m.r*.3,m.cy,m.r*1.25);
-  fg.addColorStop(0,'rgba(235,242,248,.34)'); fg.addColorStop(.55,'rgba(235,242,248,.12)'); fg.addColorStop(1,'rgba(235,242,248,0)');
-  ctx.fillStyle=fg; ctx.fillRect(m.cx-m.r,m.cy-m.r,d,d);
-  const gl=ctx.createLinearGradient(0,m.cy-m.r,0,m.cy);
-  gl.addColorStop(0,'rgba(255,255,255,.30)'); gl.addColorStop(1,'rgba(255,255,255,0)');
-  ctx.fillStyle=gl; ctx.fillRect(m.cx-m.r,m.cy-m.r,d,m.r); ctx.restore();
-  ctx.strokeStyle='rgba(43,26,12,.85)'; ctx.lineWidth=7;
-  ctx.beginPath(); ctx.arc(m.cx,m.cy,m.r+2,0,7); ctx.stroke();
-  ctx.strokeStyle='#ffffff'; ctx.lineWidth=4.5;
-  ctx.beginPath(); ctx.arc(m.cx,m.cy,m.r,0,7); ctx.stroke();
-  // + zoom badge, top-right outside the rim (reference spot)
-  const bx=m.cx+m.r*0.86, by=m.cy-m.r*0.86;
-  ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(bx,by,15,0,7); ctx.fill();
-  ctx.strokeStyle='rgba(43,26,12,.9)'; ctx.lineWidth=3; ctx.stroke();
-  softText(ctx,'＋',bx,by+6,19,'#2b1a0c','center',900);
-};
+const drawRoundMap = (ctx, g, L) => {
+  const m = L.map;
+  const p = g.player;
+  // Persistent exploration fog canvas (white cloud mist like Butcher Hero)
+  const FW = 260, FH = 190;
+  if (!g.__fogCv) {
+    const cv = document.createElement('canvas'); cv.width = FW; cv.height = FH;
+    const fctx = cv.getContext('2d');
+    fctx.fillStyle = 'rgba(238,242,248,0.94)'; fctx.fillRect(0, 0, FW, FH);
+    g.__fogCv = cv; g.__fogT = 0;
+  }
+  if (g.time - g.__fogT > 0.16 || g.__fogT === 0) {
+    g.__fogT = g.time;
+    const fctx = g.__fogCv.getContext('2d');
+    fctx.save(); fctx.globalCompositeOperation = 'destination-out';
+    const fx = p.x / AV.WORLD.w * FW, fy = p.y / AV.WORLD.h * FH;
+    const grad = fctx.createRadialGradient(fx, fy, 4, fx, fy, 13.5);
+    grad.addColorStop(0, 'rgba(0,0,0,1)'); grad.addColorStop(0.65, 'rgba(0,0,0,0.95)'); grad.addColorStop(1, 'rgba(0,0,0,0)');
+    fctx.fillStyle = grad; fctx.beginPath(); fctx.arc(fx, fy, 13.5, 0, 7); fctx.fill();
+    fctx.restore();
+  }
+  ctx.save();
+  ctx.beginPath(); ctx.arc(m.cx, m.cy, m.r, 0, 7); ctx.fillStyle = '#2d3b28'; ctx.fill();
+  ctx.restore();
+  AV.drawLocalMap(ctx, g, m.cx, m.cy, m.r);
+
+  // Overlay exploration mist aligned to drawLocalMap's 1750-unit span
+  const span = 1750, scaleC = FW / AV.WORLD.w;
+  const sw = span * scaleC, sh = span * scaleC;
+  const sx = (p.x - span / 2) * scaleC, sy = (p.y - span / 2) * scaleC;
+  ctx.save();
+  ctx.beginPath(); ctx.arc(m.cx, m.cy, m.r, 0, 7); ctx.clip();
+  if (sx >= 0 && sy >= 0 && sx + sw <= FW && sy + sh <= FH)
+    ctx.drawImage(g.__fogCv, sx, sy, sw, sh, m.cx - m.r, m.cy - m.r, m.r * 2, m.r * 2);
+  // fog puffs along mist edge for soft cloud feel
+  ctx.fillStyle = 'rgba(244,248,252,0.22)';
+  for (let i = 0; i < 10; i++) {
+    const a = i * 0.628 + g.time * 0.04;
+    ctx.beginPath(); ctx.arc(m.cx + Math.cos(a) * m.r * 0.82, m.cy + Math.sin(a) * m.r * 0.82, m.r * 0.24, 0, 7); ctx.fill();
+  }
+  // Clean centre hero arrow
+  ctx.save(); ctx.translate(m.cx, m.cy); ctx.rotate((p.angle || 0) + Math.PI / 2);
+  ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#24180e'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(6, 7); ctx.lineTo(0, 3); ctx.lineTo(-6, 7); ctx.closePath();
+  ctx.fill(); ctx.stroke(); ctx.restore();
+  text(ctx, 'N', m.cx, m.cy - m.r + 14, 11, '#ffffff', 'center', 900);
+  ctx.restore();
+
+  // Thin white rim + ink outline (Butcher Hero minimal rim, no jelly gloss)
+  ctx.strokeStyle = '#261a12'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(m.cx, m.cy, m.r + 1.5, 0, 7); ctx.stroke();
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3.2; ctx.beginPath(); ctx.arc(m.cx, m.cy, m.r, 0, 7); ctx.stroke();
+  // Small day/night badge bottom-left rim + tiny magnifier bottom-right
+  const isN = AV.isNight(g.dayT);
+  AV.drawBhIcon(ctx, isN ? 'moon' : 'sun', m.cx - m.r * 0.78, m.cy + m.r * 0.78, 22, { bg: '#2a2119', bgStroke: '#1a120c', bgLw: 1.5 });
+  const bx = m.cx + m.r * 0.83, by = m.cy + m.r * 0.83;
+  ctx.fillStyle = '#f4f6f8'; ctx.beginPath(); ctx.arc(bx, by, 10, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#24180e'; ctx.lineWidth = 2.2; ctx.stroke();
+  ctx.strokeStyle = '#3a2a1e'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(bx - 4, by); ctx.lineTo(bx + 4, by); ctx.moveTo(bx, by - 4); ctx.lineTo(bx, by + 4); ctx.stroke();
+};;
 
 // Local follow minimap (gameplay-video style): ~1700 world units around the
 // hero, terrain/roads/ponds readable, beasts as red dots, boss skulls,
@@ -193,11 +279,11 @@ AV.drawLocalMap = (ctx, g, cx, cy, r) => {
     ctx.fillStyle = pond.ice ? 'rgba(220,242,250,.95)' : 'rgba(46,150,180,.92)';
     ctx.beginPath(); ctx.ellipse(X(pond.x), Y(pond.y), pond.rx * k, pond.ry * k, 0, 0, 7); ctx.fill();
   }
-  ctx.strokeStyle = '#e8d9b0'; ctx.lineWidth = 4.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#3f9fd0'; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  AV.smoothPath(ctx, AV.RIVER, X, Y); ctx.stroke();
+  ctx.strokeStyle = '#e8d9b0'; ctx.lineWidth = 4.5;
   for (const road of AV.ROADS) {
-    ctx.beginPath();
-    road.forEach((pt, i) => i ? ctx.lineTo(X(pt[0]), Y(pt[1])) : ctx.moveTo(X(pt[0]), Y(pt[1])));
-    ctx.stroke();
+    AV.smoothPath(ctx, road, X, Y); ctx.stroke();
   }
   // harvestables faint green, beasts red (bigger = boss-tier threat)
   for (const e of g.world.entities) {
@@ -242,112 +328,168 @@ AV.drawLocalMap = (ctx, g, cx, cy, r) => {
 };
 
 AV.drawHud = (ctx, g, view) => {
-  const { w, h } = view, p = g.player, L = AV.uiLayout(view), pr = L.pr;
-  const phase = AV.phaseOf(g.dayT), biome = AV.biomeAt(p.x,p.y);
-  const rule = AV.nightRule(g, biome.id);
-  const q = AV.QUESTS[g.questIdx];
-  const target = q ? AV.questTarget(g) : null;
-  const dist = target ? Math.round(Math.hypot(target.x-p.x,target.y-p.y)/10) : null;
+  const L = AV.uiLayout(view), { w, h } = view, pr = L.pr, p = g.player;
+  ctx.save();
+  // Top-left square buttons: solid helm badge (stats) + trophy (quest info)
+  AV.bhBtn(ctx, L.avatar.x, L.avatar.y, L.btn, null);
+  // pure solid-colour knight helm (no cute face)
+  (() => {
+    const s = L.btn * 0.62, cx = L.avatar.x, cy = L.avatar.y - 2;
+    ctx.save(); ctx.translate(cx - s/2, cy - s/2); ctx.scale(s/24, s/24);
+    ctx.lineJoin = 'round';
+    const helm = 'M5 20 L5 9 C5 3.5 19 3.5 19 9 L19 20 L14 20 L14 12 L10 12 L10 20 Z';
+    ctx.fillStyle = '#f0c255'; ctx.fill(new Path2D(helm));
+    ctx.strokeStyle = '#2b1d14'; ctx.lineWidth = 2.2; ctx.stroke(new Path2D(helm));
+    ctx.fillStyle = '#2b1d14'; ctx.fillRect(11, 6, 2, 6);
+    ctx.restore();
+  })();
+  AV.bhBtn(ctx, L.mail.x, L.mail.y, L.btn, 'trophy');
+  text(ctx, `${AV.claimedBosses ? AV.claimedBosses(p) : 0}/15`, L.mail.x + L.btn * 0.28, L.mail.y + L.btn * 0.36, 9, '#ffffff', 'center', 900);
 
-  // --- top-left: avatar circle + Lv badge, power under it (VIP slot) ---
-  const av=L.avatar;
-  outline(ctx,st=>{ ctx.beginPath(); ctx.arc(av.x,av.y,av.r,0,7);
-    if(st)ctx.stroke(); else {ctx.fillStyle='#7db8e8';ctx.fill();} },4);
-  text(ctx,'🧑',av.x,av.y+av.r*0.42,av.r*1.15,'#fff','center',900);
-  ctx.fillStyle='#e83e3e'; AV.rr(ctx,av.x-av.r*0.62,av.y+av.r*0.55,av.r*1.24,av.r*0.62,av.r*0.3); ctx.fill();
-  ctx.strokeStyle='#fff'; ctx.lineWidth=2.6; AV.rr(ctx,av.x-av.r*0.62,av.y+av.r*0.55,av.r*1.24,av.r*0.62,av.r*0.3); ctx.stroke();
-  text(ctx,'Lv'+p.level,av.x,av.y+av.r*1.02,av.r*0.52,'#fff','center',900);
-  text(ctx,'⚡'+AV.fmtNum(AV.totalPower(p)),av.x,av.y+av.r*1.85,pr?19:22,'#ffc93c','center',900);
-  const ev=AV.evolutionProgress(p);
-  if(ev.next){ const ew=av.r*2.1;
-    ctx.fillStyle='rgba(0,0,0,.55)'; AV.rr(ctx,av.x-ew/2,av.y+av.r*1.95,ew,9,4.5); ctx.fill();
-    ctx.fillStyle='#ffc93c'; AV.rr(ctx,av.x-ew/2+1.5,av.y+av.r*1.95+1.5,(ew-3)*ev.frac,6,3); ctx.fill();
-    ctx.strokeStyle='rgba(255,255,255,.7)'; ctx.lineWidth=1.6; AV.rr(ctx,av.x-ew/2,av.y+av.r*1.95,ew,9,4.5); ctx.stroke(); }
-
-  // --- quest mail envelope with red seal + badge ---
-  const ml=L.mail;
-  outline(ctx,st=>{ AV.rr(ctx,ml.x-ml.w/2,ml.y-ml.h/2,ml.w,ml.h,12);
-    if(st)ctx.stroke(); else {ctx.fillStyle='#fdf3da';ctx.fill();} },3.6);
-  ctx.strokeStyle='rgba(160,120,70,.8)'; ctx.lineWidth=2.6;
-  ctx.beginPath(); ctx.moveTo(ml.x-ml.w/2+4,ml.y-ml.h/2+4);
-  ctx.lineTo(ml.x,ml.y+ml.h*0.12); ctx.lineTo(ml.x+ml.w/2-4,ml.y-ml.h/2+4); ctx.stroke();
-  ctx.fillStyle='#e83e3e'; ctx.beginPath(); ctx.arc(ml.x,ml.y+ml.h*0.08,ml.h*0.20,0,7); ctx.fill();
-  ctx.strokeStyle='#fff'; ctx.lineWidth=2.2; ctx.stroke();
-  text(ctx,String(g.questIdx+1),ml.x,ml.y+ml.h*0.08+ml.h*0.13,ml.h*0.34,'#fff','center',900);
-  text(ctx,`${phase.icon} ${AV.clockText(g.dayT)}${rule?' '+rule.icon:''}`,
-    ml.x,ml.y+ml.h/2+(pr?22:26),pr?15:17,'#ffffff','center',900);
-
-  // --- gear top-right corner ---
-  iconBtn(ctx,L.gear.x,L.gear.y,L.gear.r,'⚙️','#cfd8e3');
-
-  // --- trophy mid-left: Achievements entry (AchievementsModel), tap for progress ---
-  const tr=L.trophy, claimed=AV.claimedBosses(p);
-  AV.drawIcon(ctx,'trophy',tr.x,tr.y-(pr?18:22),pr?52:60,'#ffc93c',2.2);
-  text(ctx,`成就 ${claimed}/15`,tr.x+(pr?44:52),tr.y-(pr?22:26),pr?19:22,'#ffffff','left',900);
-  const pillW=pr?104:118;
-  ctx.fillStyle='rgba(43,26,12,.78)'; AV.rr(ctx,tr.x-pillW/2,tr.y+10,pillW,30,15); ctx.fill();
-  ctx.strokeStyle='rgba(255,255,255,.55)'; ctx.lineWidth=2; AV.rr(ctx,tr.x-pillW/2,tr.y+10,pillW,30,15); ctx.stroke();
-  text(ctx,`⏳ ${phase.icon}${AV.phaseLeft(g.dayT)}s`,tr.x,tr.y+32,16,'#ffe9b0','center',900);
-  if(q){ // quest line under trophy, icon-led, no big panel
-    let prog=''; if(q.type==='harvest'||q.type==='slay') prog=` ${g.questProgress}/${q.n}`;
-    if(q.type==='discover') prog=` ${g.stats.discovered.size}/${q.n}`;
-    if(q.type==='ride') prog=` ${Math.floor(g.stats.rideMetres-g.questBase)}/${q.n}m`;
-    text(ctx,`⭐${g.questIdx+1}/18${prog}${dist!==null?' · '+dist+'m':''} ⏱~${q.etaMin}m`,
-      pr?12:16,tr.y+66,pr?15:17,'#ffd166','left',900);
-    if(!pr) text(ctx,q.text.slice(0,44),16,tr.y+92,14.5,'#ffffff','left',800);
+  // Top-right: small gear square button at map rim + mist minimap + chest button below
+  AV.bhBtn(ctx, L.gear.x, L.gear.y, L.gear.size, 'gear');
+  drawRoundMap(ctx, g, L);
+  AV.bhBtn(ctx, L.bag.x, L.bag.y, L.bag.size, 'chest');
+  if (g.bagNew) {
+    ctx.fillStyle = '#ff4b4b'; ctx.beginPath(); ctx.arc(L.bag.x + L.bag.size * 0.36, L.bag.y - L.bag.size * 0.36, 5, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; ctx.stroke();
   }
-  if(g.nightQuest){
-    const we=g.world.entities.find(e=>e.id===g.nightQuest.entityId);
-    const nw=AV.weaponDef(g.nightQuest.weapon), nq=AV.qualityOf(g.nightQuest.weapon);
-    text(ctx,`☾ ${nq.icon}${nw.icon} ${we?Math.round(Math.hypot(we.x-p.x,we.y-p.y)/10)+'m':''} ☀${AV.phaseLeft(g.dayT)}s`,
-      pr?12:16,tr.y+(pr?92:118),pr?15:17,nq.color,'left',900);
-  }
+  // tiny area label under minimap (one clean line)
+  const bHere = AV.BIOMES.find(b => b.id === (g.currentBiome || 'meadow')) || AV.BIOMES[0];
+  text(ctx, bHere.name, L.map.cx, L.map.cy + L.map.r + 15, pr ? 10.5 : 11.5, '#ffffff', 'center', 800);
 
-  // --- huge round minimap + region line under it ---
-  drawRoundMap(ctx,g,L);
-  {
-    const danger=AV.dangerFor(AV.regionRecPower(biome.id),AV.totalPower(p));
-    const pref=AV.WEAPON_TYPES[AV.regionPlan(biome.id).prefType];
-    text(ctx,pr?`${danger.icon} ⚡${AV.regionRecPower(biome.id)} ${pref.icon} ♛${AV.bossesIn(biome.id).filter(b=>AV.hasReward(p,b.reward.id)).length}/3`:`${danger.icon} ${biome.name} ⚡${AV.regionRecPower(biome.id)} ${pref.icon} ♛${AV.bossesIn(biome.id).filter(b=>AV.hasReward(p,b.reward.id)).length}/3 📍${g.stats.discovered.size}/12`,
-      w-12, L.map.cy+L.map.r+24, pr?13:15, '#ffe9b0','right',900);
-  }
+  // Bottom orbit slots + DPS/HP/REGEN mini bars
+  drawSlots(ctx, g, view, L);
 
-  // --- right rail: shop above bag, big square buttons ---
-  squareBtn(ctx,L.shop.x,L.shop.y,L.shop.size,'🏪','#3f9e57');
-  squareBtn(ctx,L.bag.x,L.bag.y,L.bag.size,'🎒','#a9764b');
+  // Boss HP bar (only during boss engagement, compact)
+  if (AV.drawBossHud) AV.drawBossHud(ctx, g, view);
 
-  // --- skill/gear icons row above slots (landscape centre) ---
-  if(!pr){
-    const owned=AV.BOSSES.filter(b=>AV.hasReward(p,b.reward.id)&&b.reward.type!=='weapon');
-    owned.slice(0,10).forEach((b,i)=>{
-      const x=w/2-(Math.min(owned.length,10)*46)/2+i*46+23, y=L.slotsY-30;
-      ctx.fillStyle='rgba(255,244,224,.40)'; AV.rr(ctx,x-20,y-20,40,40,11); ctx.fill();
-      ctx.strokeStyle=AV.BOSS_TIERS[b.tier].color; ctx.lineWidth=3; AV.rr(ctx,x-20,y-20,40,40,11); ctx.stroke();
-      text(ctx,b.reward.icon,x,y+7,19,'#fff','center',900);
-    });
-  }
-  // --- bottom weapon slots + big stick ---
-  drawSlots(ctx,g,view,L);
-  drawJoy(ctx,g,L);
+  // Butcher Hero style clean notices: icon + white bold text with thick dark stroke, NO box
+  const drawNotice = (item, yBase, dur) => {
+    if (!item) return;
+    const t = item.t || 0;
+    if (t > dur) return;
+    const alpha = Math.min(1, t / 0.12, Math.max(0, (dur - t) / 0.5));
+    ctx.save(); ctx.globalAlpha = alpha;
+    let title = String(item.title || '').replace(/[🏆⭐⚡♛👑☠💀🔥✿❄♨☾☀🗺💥🎣🧬🛡]/gu, m => '');
+    title = title.replace(/\s+/g, ' ').trim().slice(0, 34);
+    let sub = String(item.sub || '').replace(/\s+/g, ' ').trim().slice(0, 52);
+    const fs1 = pr ? Math.min(20, w * 0.046) : 23, fs2 = pr ? 12 : 13.5;
+    ctx.font = `900 ${fs1}px system-ui, "Segoe UI", sans-serif`;
+    const tw1 = ctx.measureText(title).width, iconSize = fs1 * 1.15, gap = tw1 > 0 ? 7 : 0;
+    const totalW = tw1 + (item.icon ? iconSize + gap : 0);
+    const cx = w / 2;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    if (item.icon) AV.drawBhIcon(ctx, item.icon, cx - totalW / 2 + iconSize / 2, yBase, iconSize);
+    const tx = cx - totalW / 2 + (item.icon ? iconSize + gap : 0);
+    ctx.strokeStyle = '#1c120b'; ctx.lineWidth = 5.5; ctx.strokeText(title, tx, yBase);
+    ctx.fillStyle = '#ffffff'; ctx.fillText(title, tx, yBase);
+    if (sub) {
+      ctx.font = `800 ${fs2}px system-ui, "Segoe UI", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.strokeStyle = '#1c120b'; ctx.lineWidth = 3.6; ctx.strokeText(sub, cx, yBase + fs1 * 0.95);
+      ctx.fillStyle = '#ffe8ad'; ctx.fillText(sub, cx, yBase + fs1 * 0.95);
+    }
+    ctx.restore();
+  };
+  drawNotice(g.toast, Math.max(L.map.cy - L.map.r + 26, h * 0.12), 2.8);
+  if (!g.toast) drawNotice(g.banner, Math.max(L.map.cy - L.map.r + 26, h * 0.12), 2.6);
 
-  if (g.toast) {
-    const a=Math.min(1,g.toast.t*3,(3.6-g.toast.t)*2); ctx.globalAlpha=a;
-    const tw2=Math.min(520,w-40);
-    panel(ctx,w/2-tw2/2,h-(pr?340:230),tw2,88,'#7be495');
-    text(ctx,g.toast.title,w/2,h-(pr?340:230)+40,pr?21:28,'#fff','center',900);
-    text(ctx,g.toast.sub,w/2,h-(pr?340:230)+70,pr?14:18,'#bfe9c9','center',800);
-    ctx.globalAlpha=1;
+  // Virtual joystick: hidden by default, drawn only while dragging anywhere on screen
+  const st = g.__stick;
+  if (st && g.screen === 'play') {
+    const ox = st.ox, oy = st.oy, kx = ox + (st.dx || 0) * 42, ky = oy + (st.dy || 0) * 42;
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.beginPath(); ctx.arc(ox, oy, 44, 0, 7); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.58)'; ctx.lineWidth = 2.4; ctx.stroke();
+    ctx.fillStyle = 'rgba(244,246,250,0.82)'; ctx.beginPath(); ctx.arc(kx, ky, 19, 0, 7); ctx.fill();
+    ctx.strokeStyle = 'rgba(36,24,14,0.85)'; ctx.lineWidth = 2.2; ctx.stroke();
+    ctx.restore();
   }
-  if (g.banner) {
-    const a=Math.min(1,g.banner.t*3,(3.2-g.banner.t)*2); ctx.globalAlpha=a;
-    const tw2=Math.min(680,w-40);
-    panel(ctx,w/2-tw2/2,h*0.34,tw2,100,'#ffd166');
-    text(ctx,'★ '+g.banner.title+' ★',w/2,h*0.34+48,pr?25:36,'#ffd166','center',900);
-    text(ctx,g.banner.sub,w/2,h*0.34+82,pr?14:19,'#fff','center',800);
-    ctx.globalAlpha=1;
-  }
+  ctx.restore();
 };
+
+// StatType overlay panel (opened from top-left helm, mini bars or C key)
+AV.drawStatsOverlay = (ctx, g, view) => {
+  const { w, h } = view, p = g.player, st = p.st;
+  ctx.save();
+  ctx.fillStyle = 'rgba(8,6,4,0.52)'; ctx.fillRect(0, 0, w, h);
+  const cw = Math.min(560, w - 28), ch = Math.min(560, h - 32), cx = w / 2 - cw / 2, cy = h / 2 - ch / 2;
+  ctx.beginPath(); ctx.roundRect(cx, cy + 5, cw, ch, 16); ctx.fillStyle = '#140e0a'; ctx.fill();
+  ctx.beginPath(); ctx.roundRect(cx, cy, cw, ch, 16); ctx.fillStyle = 'rgba(30,23,17,0.97)'; ctx.fill();
+  ctx.strokeStyle = '#120c08'; ctx.lineWidth = 4; ctx.stroke();
+  ctx.strokeStyle = '#6e5b47'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.roundRect(cx + 5, cy + 5, cw - 10, ch - 10, 12); ctx.stroke();
+  text(ctx, 'Attributes & Orbit Weapons', w / 2, cy + 28, 20, '#ffffff', 'center', 900);
+  // close X
+  const xBtn = cx + cw - 28, yBtn = cy + 26;
+  ctx.fillStyle = '#4a3a2d'; ctx.beginPath(); ctx.arc(xBtn, yBtn, 14, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#1a110a'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.6; ctx.beginPath();
+  ctx.moveTo(xBtn - 5, yBtn - 5); ctx.lineTo(xBtn + 5, yBtn + 5); ctx.moveTo(xBtn + 5, yBtn - 5); ctx.lineTo(xBtn - 5, yBtn + 5); ctx.stroke();
+
+  const rowsL = [
+    ['heart', '生命上限', String(AV.maxHp(p))],
+    ['regen', '每秒回血', AV.statRegen(p).toFixed(1)],
+    ['axe', '砍击伤害 (Flat)', String(st.cut)],
+    ['sword', '穿刺伤害 (Flat)', String(st.pierce)],
+    ['hammer', '钝器伤害 (Flat)', String(st.smash)],
+    ['shield', '三系防御', `${st.defCut}/${st.defPierce}/${st.defSmash}`],
+  ];
+  const rowsR = [
+    ['star', '暴击率', st.critCh + '%'],
+    ['flame', '暴击伤害', st.critDmg + '%'],
+    ['heart', '固定吸血', String(st.lifesteal)],
+    ['shield', '闪避率', st.evasion + '%'],
+    ['boot', '移动速度', String(Math.round(AV.moveSpeed(p)))],
+    ['pin', '基础攻击距离', String(Math.round(AV.playerReach(p)))],
+  ];
+  const colW = (cw - 56) / 2, x0 = cx + 22, yStart = cy + 58, rowH = 31;
+  const drawRows = (rows, x) => rows.forEach((r, i) => {
+    const y = yStart + i * rowH;
+    ctx.fillStyle = 'rgba(0,0,0,0.30)'; ctx.beginPath(); ctx.roundRect(x, y, colW, rowH - 6, 8); ctx.fill();
+    AV.drawBhIcon(ctx, r[0], x + 17, y + (rowH - 6) / 2, 19);
+    text(ctx, r[1], x + 32, y + (rowH - 6) / 2 + 1, 12.5, '#e8ddcf', 'left', 700);
+    text(ctx, r[2], x + colW - 10, y + (rowH - 6) / 2 + 1, 12.5, '#ffffff', 'right', 900);
+  });
+  drawRows(rowsL, x0); drawRows(rowsR, x0 + colW + 12);
+
+  // 4 orbit slots summary cards
+  const sy = yStart + 6 * rowH + 8;
+  text(ctx, '环绕武器槽（各自独立冷却 · 自动单体攻击）', x0 + 2, sy + 6, 13, '#ffd98a', 'left', 900);
+  const cardW = (cw - 44 - 18) / 4, cardH = 88, cardY = sy + 18;
+  for (let i = 0; i < 4; i++) {
+    const kx = x0 + i * (cardW + 6);
+    ctx.fillStyle = i < p.unlockedSlots ? 'rgba(72,56,40,0.9)' : 'rgba(22,17,13,0.9)';
+    ctx.beginPath(); ctx.roundRect(kx, cardY, cardW, cardH, 10); ctx.fill();
+    ctx.strokeStyle = '#1b120b'; ctx.lineWidth = 2; ctx.stroke();
+    if (i < p.unlockedSlots && p.equip[i]) {
+      const wid = p.equip[i], wd = AV.weaponDef(wid);
+      AV.drawBhIcon(ctx, AV.iconKeyForWeapon(wid), kx + cardW / 2, cardY + 24, 32);
+      const dmg = Math.round(AV.weaponBaseDmg(p, wid));
+      const cd = AV.weaponCdBase(p, wid).toFixed(2);
+      text(ctx, wd.name.slice(0, 12), kx + cardW / 2, cardY + 50, 10.5, '#ffffff', 'center', 800);
+      text(ctx, `${dmg}伤 · ${cd}s`, kx + cardW / 2, cardY + 68, 10, '#ffe3a3', 'center', 700);
+    } else {
+      AV.drawBhIcon(ctx, 'lock', kx + cardW / 2, cardY + 26, 24);
+      text(ctx, `砍 ${AV.SLOT_UNLOCK_KILLS[i]} 解锁`, kx + cardW / 2, cardY + 64, 11, '#d8cab8', 'center', 700);
+    }
+  }
+  text(ctx, '克制弱点（绿/小武器图标）时：该武器攻击距离 ×3、攻速 ×2.5', w / 2, cardY + cardH + 22, 12.5, '#9ef59a', 'center', 800);
+  const q = AV.QUESTS && AV.QUESTS[g.questIdx];
+  if (q) text(ctx, `当前任务 (${g.questIdx + 1}/${AV.QUESTS.length})：${q.text || ''}`, w / 2, cardY + cardH + 46, 12, '#f4eadb', 'center', 700);
+  text(ctx, 'WASD / 左键全图拖动移动 · 靠近敌人自动挥砍 · 按 C 或 Esc 关闭', w / 2, cy + ch - 16, 11, '#bfb09e', 'center', 600);
+  ctx.restore();
+};;
 AV.drawHudPortrait = AV.drawHud;
+// Smooth polyline (midpoint quadratics) so map rivers/roads curve like the world.
+AV.smoothPath = (ctx, pts, X, Y) => {
+  ctx.beginPath(); ctx.moveTo(X(pts[0][0]), Y(pts[0][1]));
+  for (let i = 1; i < pts.length - 1; i++) {
+    const mx = (pts[i][0] + pts[i + 1][0]) / 2, my = (pts[i][1] + pts[i + 1][1]) / 2;
+    ctx.quadraticCurveTo(X(pts[i][0]), Y(pts[i][1]), X(mx), Y(my));
+  }
+  ctx.lineTo(X(pts[pts.length - 1][0]), Y(pts[pts.length - 1][1]));
+};
 
 // The shared map renderer: minimap (small) and full map (M) draw the same
 // biomes, roads, landmarks and quest star, so they can never disagree.
@@ -370,9 +512,26 @@ AV.drawMapInto = (ctx, g, x, y, mw, mh, labelled, circle) => {
     ctx.fillRect(x + b.x0 * sx, y + b.y0 * sy, (b.x1 - b.x0) * sx, (b.y1 - b.y0) * sy);
     ctx.globalAlpha = 1;
   }
+  // mountain rim + interior cliff massifs (impassable)
+  ctx.save();
+  ctx.fillStyle = 'rgba(54,62,58,0.94)';
+  const bpx = (AV.BOUND || 320) * sx * 0.62;
+  ctx.fillRect(x, y, mw, bpx); ctx.fillRect(x, y + mh - bpx, mw, bpx);
+  ctx.fillRect(x, y, bpx, mh); ctx.fillRect(x + mw - bpx, y, bpx, mh);
+  ctx.strokeStyle = 'rgba(238,244,246,0.55)'; ctx.lineWidth = labelled ? 2.5 : 1.5; ctx.setLineDash([4, 9]);
+  ctx.strokeRect(x + bpx, y + bpx, mw - bpx * 2, mh - bpx * 2); ctx.setLineDash([]);
+  for (const c of (AV.CLIFFS || [])) {
+    const cx = x + c.x * sx, cy = y + c.y * sy, cr = c.r * sx * 1.15;
+    ctx.fillStyle = 'rgba(76,84,80,0.95)'; ctx.beginPath(); ctx.arc(cx, cy, cr, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(240,246,248,0.85)'; ctx.beginPath();
+    ctx.moveTo(cx, cy - cr * 0.72); ctx.lineTo(cx + cr * 0.55, cy + cr * 0.28); ctx.lineTo(cx - cr * 0.55, cy + cr * 0.28); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(76,84,80,0.95)'; ctx.beginPath();
+    ctx.moveTo(cx, cy - cr * 0.18); ctx.lineTo(cx + cr * 0.34, cy + cr * 0.52); ctx.lineTo(cx - cr * 0.34, cy + cr * 0.52); ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
   if (labelled) {
     ctx.font = '900 21px system-ui, sans-serif'; ctx.textAlign = 'center';
-    const labelAt = { frost: [4050, 200], pine: [1150, 1050], marsh: [950, 3050], ember: [4050, 3250], meadow: [2700, 2250] };
+    const labelAt = { frost: [4350, 300], pine: [800, 1180], marsh: [800, 2780], ember: [4350, 3350], meadow: [3250, 2180] };
     for (const b of AV.BIOMES) {
       const [bx, by] = labelAt[b.id];
       const danger = AV.dangerFor(AV.regionRecPower(b.id), AV.totalPower(g.player));
@@ -402,11 +561,11 @@ AV.drawMapInto = (ctx, g, x, y, mw, mh, labelled, circle) => {
     ctx.ellipse(x + pond.x * sx, y + pond.y * sy, pond.rx * sx, pond.ry * sy, 0, 0, Math.PI * 2);
     ctx.fill();
   }
-  ctx.strokeStyle = '#e8d9b0'; ctx.lineWidth = labelled ? 5 : 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#3f9fd0'; ctx.lineWidth = labelled ? 9 : 6; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  AV.smoothPath(ctx, AV.RIVER, wx => x + wx * sx, wy => y + wy * sy); ctx.stroke();
+  ctx.strokeStyle = '#e8d9b0'; ctx.lineWidth = labelled ? 5 : 3;
   for (const road of AV.ROADS) {
-    ctx.beginPath();
-    road.forEach((pt, i) => i ? ctx.lineTo(x + pt[0] * sx, y + pt[1] * sy) : ctx.moveTo(x + pt[0] * sx, y + pt[1] * sy));
-    ctx.stroke();
+    AV.smoothPath(ctx, road, wx => x + wx * sx, wy => y + wy * sy); ctx.stroke();
   }
   // Route line to the quest target.
   const target = AV.questTarget(g);
@@ -496,49 +655,104 @@ AV.drawMapInto = (ctx, g, x, y, mw, mh, labelled, circle) => {
   AV.rr(ctx, x, y, mw, mh, 12); ctx.stroke(); }
 };
 
-AV.drawMenu = (ctx, g, view) => {
+AV.menuButton = view => {
   const { w, h } = view;
-  const grad = ctx.createLinearGradient(0, 0, 0, h);
-  grad.addColorStop(0, 'rgba(10,26,18,0.55)'); grad.addColorStop(0.55, 'rgba(10,26,18,0.18)'); grad.addColorStop(1, 'rgba(10,26,18,0.72)');
-  ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
-  const short = h < 540;
-  const titleSize = Math.min(short ? 62 : 118, w * 0.115);
-  ctx.textAlign = 'center';
-  ctx.font = `900 ${titleSize}px system-ui, sans-serif`;
-  ctx.lineWidth = 14; ctx.strokeStyle = 'rgba(12,24,16,0.9)';
-  ctx.strokeText(AV.TITLE, w / 2, h * (short ? 0.2 : 0.24));
-  const tg = ctx.createLinearGradient(0, h * (short ? 0.2 : 0.24) - titleSize, 0, h * (short ? 0.2 : 0.24));
-  tg.addColorStop(0, '#ffe9b0'); tg.addColorStop(1, '#ffb347');
-  ctx.fillStyle = tg; ctx.fillText(AV.TITLE, w / 2, h * (short ? 0.2 : 0.24));
-  text(ctx, AV.TAGLINE, w / 2, h * (short ? 0.2 : 0.24) + (short ? 34 : 52), Math.min(short ? 19 : 30, w * 0.03), '#ffffff', 'center', 900);
-  text(ctx, AV.COUNTS, w / 2, h * (short ? 0.2 : 0.24) + (short ? 62 : 96), Math.min(short ? 16 : 25, w * 0.025), '#ffd166', 'center', 900);
-
-  // Six attribute chips: the whole mechanic on the title screen.
-  const chipW = Math.min(168, (w - 80) / 6), totalW = chipW * 6 + 50;
-  AV.ATTRS.forEach((a, i) => {
-    const x = w / 2 - totalW / 2 + i * (chipW + 10), y = h * (short ? 0.2 : 0.24) + (short ? 78 : 128);
-    panel(ctx, x, y, chipW, short ? 58 : 86, a.color);
-    text(ctx, `${a.icon} ${a.id}`, x + chipW / 2, y + (short ? 28 : 40), short ? 20 : 27, a.color, 'center', 900);
-    text(ctx, a.name, x + chipW / 2, y + (short ? 48 : 68), short ? 13 : 16, '#ffffff', 'center', 700);
-  });
-  if (!short) text(ctx, '⬜▲0.3   🟦▲1.05   🟪▲3.6   🟨▲12 /Lv   ·   🔨钝 🪓斩 🎯刺   ·   ☾ warden = stronger',
-    w / 2, h * 0.24 + 240, Math.min(22, w * 0.022), '#ffe9b0', 'center', 900);
-  if (!short) text(ctx, '🎣 aim hook · ♛ elite⏱30 boss⏱55 lord⏱90 · 🟢🟡🔴⚫ map heat · power never caps',
-    w / 2, h * 0.24 + 272, Math.min(21, w * 0.021), 'rgba(255,255,255,0.92)', 'center', 700);
-
-  const pulse = 1 + Math.sin(g.time * 3.4) * 0.03;
-  ctx.save(); ctx.translate(w / 2, h * (short ? 0.8 : 0.72)); ctx.scale(pulse, pulse);
-  const btnGrad = ctx.createLinearGradient(0, -40, 0, 40);
-  btnGrad.addColorStop(0, '#ffd166'); btnGrad.addColorStop(0.55, '#ffb347'); btnGrad.addColorStop(1, '#f08c2e');
-  ctx.fillStyle = btnGrad; const bw=Math.min(380,w-36); AV.rr(ctx,-bw/2,-40,bw,80,40); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.4)'; AV.rr(ctx,-bw/2+14,-34,bw-28,26,16); ctx.fill();
-  ctx.strokeStyle = '#fff3d6'; ctx.lineWidth = 4; AV.rr(ctx,-bw/2,-40,bw,80,40); ctx.stroke();
-  text(ctx, '▶  ENTER THE VALE', 0, 13, 34, '#3a2408', 'center', 900);
-  ctx.restore();
-  if (!short) text(ctx, '⌨ WASD · 🖱 chop · 🎣 hold F · 📱 landscape · ★ 18',
-    w / 2, h * 0.72 + 86, Math.min(19, w * 0.019), 'rgba(255,255,255,0.9)', 'center', 700);
+  const bw = Math.min(340, w - 72), bh = Math.min(80, Math.max(58, h * 0.095));
+  return { x: w / 2, y: h * 0.795, w: bw, h: bh };
 };
+AV.drawMenu = (ctx, g, view) => {
+  const { w, h } = view, pr = w < h, short = h < 540, t = g.time || 0;
 
+  // cinematic grade: dark top/bottom, the live 3D hero keeps a lit window in the middle
+  const top = ctx.createLinearGradient(0, 0, 0, h * 0.44);
+  top.addColorStop(0, 'rgba(5,9,16,0.90)'); top.addColorStop(0.5, 'rgba(5,9,16,0.46)'); top.addColorStop(1, 'rgba(5,9,16,0)');
+  ctx.fillStyle = top; ctx.fillRect(0, 0, w, h * 0.44);
+  const bot = ctx.createLinearGradient(0, h * 0.52, 0, h);
+  bot.addColorStop(0, 'rgba(4,7,12,0)'); bot.addColorStop(0.5, 'rgba(4,7,12,0.66)'); bot.addColorStop(1, 'rgba(3,5,9,0.95)');
+  ctx.fillStyle = bot; ctx.fillRect(0, h * 0.52, w, h * 0.48);
+  const vig = ctx.createRadialGradient(w / 2, h * 0.5, Math.min(w, h) * 0.30, w / 2, h * 0.5, Math.max(w, h) * 0.74);
+  vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, 'rgba(2,4,8,0.55)');
+  ctx.fillStyle = vig; ctx.fillRect(0, 0, w, h);
+
+  // drifting golden embers
+  ctx.save();
+  for (let i = 0; i < 28; i++) {
+    const sp = 0.45 + ((i * 37) % 10) / 11;
+    const x = (((i * 197.3 + Math.sin(t * 0.5 + i) * 38 + t * 8 * sp) % w) + w) % w;
+    const y = h - ((t * 24 * sp + i * 131) % (h * 1.15));
+    const a = 0.14 + 0.22 * (0.5 + 0.5 * Math.sin(t * 1.7 + i * 2.1));
+    ctx.fillStyle = 'rgba(255,205,120,' + a.toFixed(3) + ')';
+    ctx.beginPath(); ctx.arc(x, y, 1.2 + ((i * 53) % 10) / 6, 0, 7); ctx.fill();
+  }
+  ctx.restore();
+
+
+  // logo: gold gradient + heavy ink outline + soft shadow
+  const drawTitle = (txt, cx, by, size) => {
+    ctx.save();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.lineJoin = 'round';
+    ctx.font = '900 ' + size + 'px "Arial Black", Impact, system-ui, sans-serif';
+    ctx.shadowColor = 'rgba(0,0,0,.7)'; ctx.shadowBlur = size * 0.16; ctx.shadowOffsetY = size * 0.07;
+    ctx.strokeStyle = '#0b1522'; ctx.lineWidth = Math.max(8, size * 0.135);
+    ctx.strokeText(txt, cx, by);
+    ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+    const tg = ctx.createLinearGradient(0, by - size * 0.78, 0, by);
+    tg.addColorStop(0, '#fff8e0'); tg.addColorStop(0.42, '#ffd978'); tg.addColorStop(0.74, '#f5a83c'); tg.addColorStop(1, '#cf7a20');
+    ctx.fillStyle = tg; ctx.fillText(txt, cx, by);
+    ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = Math.max(1.4, size * 0.018);
+    ctx.strokeText(txt, cx, by - size * 0.03);
+    ctx.restore();
+  };
+  let yAfterTitle, tagSize;
+  if (pr) {
+    const ts = Math.min(88, w * 0.215);
+    const y0 = short ? 96 : h * 0.098;
+    drawTitle('ABSORB', w / 2, y0 + ts * 0.86, ts);
+    drawTitle('VALE', w / 2, y0 + ts * 1.78, ts);
+    yAfterTitle = y0 + ts * 1.78 + 16; tagSize = Math.min(21, w * 0.056);
+  } else {
+    const ts = Math.min(short ? 64 : 124, w * 0.105);
+    const y0 = short ? 128 : h * 0.205;
+    drawTitle(AV.TITLE, w / 2, y0, ts);
+    yAfterTitle = y0 + 14; tagSize = short ? 18 : 27;
+  }
+  ctx.save(); ctx.strokeStyle = 'rgba(255,209,102,.62)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(w / 2 - (pr ? 110 : 190), yAfterTitle); ctx.lineTo(w / 2 - 15, yAfterTitle);
+  ctx.moveTo(w / 2 + 15, yAfterTitle); ctx.lineTo(w / 2 + (pr ? 110 : 190), yAfterTitle); ctx.stroke();
+  ctx.fillStyle = '#ffd166'; ctx.beginPath();
+  ctx.moveTo(w / 2, yAfterTitle - 6); ctx.lineTo(w / 2 + 6, yAfterTitle); ctx.lineTo(w / 2, yAfterTitle + 6); ctx.lineTo(w / 2 - 6, yAfterTitle); ctx.closePath(); ctx.fill();
+  ctx.restore();
+
+  text(ctx, '吞噬万物 · 进化成神', w / 2, yAfterTitle + (pr ? 34 : 42), tagSize, '#f6ecd6', 'center', 900);
+
+  // CTA button
+  const B = AV.menuButton(view);
+  text(ctx, '15 首领  ·  5 大区域  ·  12 地标  ·  18 任务', w / 2, B.y - B.h / 2 - (pr ? 20 : 24), pr ? 12.5 : 15, 'rgba(255,224,150,.92)', 'center', 800);
+  const pulse = 1 + Math.sin(t * 3.2) * 0.022;
+  ctx.save(); ctx.translate(B.x, B.y); ctx.scale(pulse, pulse);
+  ctx.save();
+  ctx.shadowColor = 'rgba(255,168,60,.6)'; ctx.shadowBlur = 24 + Math.sin(t * 3.2) * 8;
+  ctx.fillStyle = '#f0a03a'; AV.rr(ctx, -B.w / 2, -B.h / 2, B.w, B.h, B.h / 2); ctx.fill();
+  ctx.restore();
+  const bg = ctx.createLinearGradient(0, -B.h / 2, 0, B.h / 2);
+  bg.addColorStop(0, '#ffe391'); bg.addColorStop(0.52, '#ffb347'); bg.addColorStop(1, '#e68126');
+  ctx.fillStyle = bg; AV.rr(ctx, -B.w / 2 + 4, -B.h / 2 + 4, B.w - 8, B.h - 8, B.h / 2 - 4); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.34)'; AV.rr(ctx, -B.w / 2 + 18, -B.h / 2 + 8, B.w - 36, B.h * 0.30, B.h * 0.15); ctx.fill();
+  ctx.strokeStyle = '#2a1707'; ctx.lineWidth = 5; AV.rr(ctx, -B.w / 2, -B.h / 2, B.w, B.h, B.h / 2); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,248,220,.8)'; ctx.lineWidth = 2; AV.rr(ctx, -B.w / 2 + 8, -B.h / 2 + 8, B.w - 16, B.h - 16, B.h / 2 - 8); ctx.stroke();
+  const fs = Math.round(B.h * 0.40);
+  ctx.font = '900 ' + fs + 'px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = 'rgba(255,255,255,.42)'; ctx.fillText('开始游戏', 0, fs * 0.38 + 1.5);
+  ctx.fillStyle = '#2a1707'; ctx.fillText('开始游戏', 0, fs * 0.38);
+  const tw = ctx.measureText('开始游戏').width;
+  const px0 = -tw / 2 - fs * 0.66;
+  ctx.fillStyle = '#2a1707'; ctx.beginPath();
+  ctx.moveTo(px0 - fs * 0.16, -fs * 0.34); ctx.lineTo(px0 + fs * 0.42, 0.02 * fs); ctx.lineTo(px0 - fs * 0.16, fs * 0.34); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  text(ctx, pr ? '点击开始 · 进入世界' : '点击按钮 或 按 Enter 开始', w / 2, B.y + B.h / 2 + (pr ? 26 : 25), pr ? 13 : 14, 'rgba(255,255,255,.78)', 'center', 800);
+  if (!short) text(ctx, pr ? '拖动屏幕移动 · 右侧按键攻击' : 'WASD / 全图拖动移动 · 靠近自动挥砍 · 泉水回血',
+    w / 2, h - (pr ? 24 : 22), pr ? 12 : 13, 'rgba(255,255,255,.58)', 'center', 700);
+};
 AV.drawMapScreen = (ctx, g, view) => {
   const { w, h } = view;
   ctx.fillStyle = 'rgba(8,14,10,0.82)'; ctx.fillRect(0, 0, w, h);
@@ -609,33 +823,7 @@ AV.nearPond=(g)=>{ const p=g.player; let best=1e9;
   return g.__fishNear; };
 AV.fishBtn=(view)=>{ const L=AV.uiLayout(view);
   return {x:L.chop.x-(view.w<view.h?6:14), y:L.chop.y-L.chop.r-58, r:view.w<view.h?38:44}; };
-AV.drawTouch = (ctx, g, view) => {
-  const L=AV.uiLayout(view), pr=L.pr;
-  // Big skill circles bottom-right (chop biggest), cart bottom-left portrait.
-  const btn=(b,label,bg,fs)=>{
-    outline(ctx,st=>{ ctx.beginPath(); ctx.arc(b.x,b.y,b.r,0,7);
-      if(st)ctx.stroke(); else {ctx.fillStyle=bg;ctx.fill();} },4);
-    ctx.save(); ctx.beginPath(); ctx.arc(b.x,b.y,b.r-2,0,7); ctx.clip();
-    ctx.fillStyle='rgba(255,255,255,.32)'; ctx.beginPath();
-    ctx.ellipse(b.x,b.y-b.r*0.55,b.r*0.85,b.r*0.5,0,0,7); ctx.fill(); ctx.restore();
-    if(!AV.drawIcon(ctx,label,b.x,b.y,fs*1.05,'#fff',2.6)) text(ctx,label,b.x,b.y+fs*0.36,fs,'#fff','center',900); };
-  btn(L.chop,'🪓','rgba(255,160,60,.95)',pr?40:48);
-  btn(L.hook,'🎣','rgba(167,110,240,.95)',pr?30:36);
-  btn(L.cart,'🛒','rgba(70,90,80,.92)',pr?28:32);
-  if(AV.nearPond(g)){ const fb=AV.fishBtn(view); // 🎣 only near a pond
-    btn(fb,'🎣','rgba(47,155,232,.95)',pr?34:40);
-    text(ctx,'钓鱼',fb.x,fb.y+fb.r+18,15,'#fff','center',900); }
-  if (g.hookAim && g.hookAim.active && g.hookDrag) { // HOOK按钮周围一小圈+指针
-    const cx=L.hook.x, cy=L.hook.y, R=pr?64:84;
-    const a=g.hookAim.angle, mag=Math.max(.25,Math.min(1,g.hookAim.dist/g.hookAim.range));
-    ctx.strokeStyle='#ffd166'; ctx.lineWidth=3.4;
-    ctx.beginPath(); ctx.arc(cx,cy,R,0,Math.PI*2); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(cx+Math.cos(a)*R*mag,cy+Math.sin(a)*R*mag); ctx.stroke();
-    ctx.fillStyle='#ffd166'; ctx.beginPath();
-    ctx.arc(cx+Math.cos(a)*R*mag,cy+Math.sin(a)*R*mag,10,0,Math.PI*2); ctx.fill();
-    ctx.strokeStyle='rgba(43,26,12,.9)'; ctx.lineWidth=2.6; ctx.stroke();
-  }
-};
+AV.drawTouch = (ctx, g, view) => { return; };;
 
 // Backpack: reference two-part screen. Top dark band = 属性 with huge
 // DPS/HP/REGEN + 3x2 type cells; bottom brown sheet = tabs, weapon grid,
@@ -756,30 +944,28 @@ AV.drawBag = (ctx, g, view) => {
 };
 
 // Shared HUD hit-test: bag/shop/avatar/mail/trophy/slots/close.
-AV.hudButtonAt=(x,y,view,g)=>{
-  const L=AV.uiLayout(view), pr=L.pr;
-  if(g&&g.screen==='bag'){
-    const B=AV.bagLayout(view), cl=B.close;
-    if(Math.hypot(x-B.info.x,y-B.info.y)<B.info.r+8) return 'info';
-    if(x>cl.x-cl.w/2&&x<cl.x+cl.w/2&&y>cl.y&&y<cl.y+cl.h) return 'close';
-    const sy=view.h-L.slot-(pr?26:30), sx0=pr?8:view.w/2-(L.slot*7+24)/2;
-    for(let i=0;i<7;i++){ const sx=sx0+i*(L.slot+4);
-      if(x>sx&&x<sx+L.slot&&y>sy&&y<sy+L.slot) return 'slot'+i; }
+AV.hudButtonAt = (x, y, view, g) => {
+  if (!g) return null;
+  if (g.screen === 'bag') {
+    const B = AV.bagLayout(view), cl = B.close;
+    if (Math.hypot(x - B.info.x, y - B.info.y) < B.info.r + 8) return 'info';
+    if (x > cl.x - cl.w / 2 && x < cl.x + cl.w / 2 && y > cl.y && y < cl.y + cl.h) return 'close';
+    const Lb = AV.uiLayout(view);
+    for (const r of Lb.slotRects) if (x >= r.x - 2 && x <= r.x + r.s + 2 && y >= r.y - 2 && y <= r.y + r.s + 4) return 'slot' + r.idx;
     return 'panel';
   }
-  if(g&&g.screen==='play'&&AV.nearPond(g)){ const fb=AV.fishBtn(view);
-    if(Math.hypot(x-fb.x,y-fb.y)<fb.r+8) return 'fish'; }
-  if(Math.hypot(x-L.trophy.x,y-L.trophy.y)<44) return 'trophy';
-  if(Math.abs(x-L.bag.x)<L.bag.size/2+6&&Math.abs(y-L.bag.y)<L.bag.size/2+6) return 'bag';
-  if(Math.abs(x-L.shop.x)<L.shop.size/2+6&&Math.abs(y-L.shop.y)<L.shop.size/2+6) return 'shop';
-  if(Math.hypot(x-L.avatar.x,y-L.avatar.y)<L.avatar.r+8) return 'bag';
-  if(Math.abs(x-L.mail.x)<L.mail.w/2+6&&Math.abs(y-L.mail.y)<L.mail.h/2+8) return 'map';
-  if(Math.hypot(x-L.map.cx,y-L.map.cy)<L.map.r) return 'map';
-  if(Math.hypot(x-L.gear.x,y-L.gear.y)<L.gear.r+8) return 'bag';
-  for(let i=0;i<7;i++){ const sx=L.slotsX+i*(L.slot+4);
-    if(x>sx&&x<sx+L.slot&&y>L.slotsY&&y<L.slotsY+L.slot) return 'slot'+i; }
+  if (g.screen !== 'play' || g.statsOpen) return null;
+  const L = AV.uiLayout(view), s = L.btn * 1.12;
+  const hitSq = (bx, by, bs) => Math.abs(x - bx) <= bs / 2 + 3 && Math.abs(y - by) <= bs / 2 + 3;
+  if (hitSq(L.avatar.x, L.avatar.y, s)) return 'stats';
+  if (hitSq(L.mail.x, L.mail.y, s)) return 'trophy';
+  if (hitSq(L.gear.x, L.gear.y, s)) return 'pause';
+  if (Math.hypot(x - L.map.cx, y - L.map.cy) <= L.map.r + 2) return 'map';
+  if (hitSq(L.bag.x, L.bag.y, s)) return 'bag';
+  if (y >= L.barsY - 3 && y <= L.barsY + L.barH + 2 && x >= L.slotRects[0].x && x <= L.slotRects[3].x + L.slotRects[3].s) return 'stats';
+  for (const r of L.slotRects) if (x >= r.x - 2 && x <= r.x + r.s + 2 && y >= r.y - 2 && y <= r.y + r.s + 4) return 'slot' + r.idx;
   return null;
-};
+};;
 
 // Canvas fallback if WebGL/module fails: simple top-down, still playable.
 AV.drawWorldFallback=(ctx,g,view)=>{
@@ -792,5 +978,5 @@ AV.drawWorldFallback=(ctx,g,view)=>{
  ctx.stroke();
  for(const e of g.world.entities){if(!e.alive)continue;const x=X(e.x),y=Y(e.y);if(x<-30||y<-30||x>view.w+30||y>view.h+30)continue;ctx.fillStyle=e.boss?'#ff5d8f':e.beast?'#8a5a33':'#2e6b34';ctx.beginPath();ctx.arc(x,y,e.boss?16:8,0,7);ctx.fill();}
  const p=g.player;ctx.fillStyle='#ffd166';ctx.beginPath();ctx.arc(X(p.x),Y(p.y),13,0,7);ctx.fill();ctx.strokeStyle='#20301f';ctx.lineWidth=3;ctx.stroke();
- ctx.fillStyle='#fff';ctx.font='700 13px system-ui';ctx.textAlign='center';ctx.fillText('⚠️ 简化版',cx,24);
 };
+

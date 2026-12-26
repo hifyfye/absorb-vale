@@ -1,3 +1,4 @@
+
 // ABSORB VALE — devour.js
 // The devour-growth layer: hook-and-devour, permanent uncapped attributes,
 // specialisation multipliers, material upgrades, weakness counters, evolution
@@ -122,3 +123,4 @@ AV.refreshGates = (g, audio, floater) => {
     }
   }
 };
+

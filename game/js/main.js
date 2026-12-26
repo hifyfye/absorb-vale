@@ -1,3 +1,4 @@
+
 // ABSORB VALE — main.js
 // Boot, the frame loop, screen flow (menu -> play -> map/pause -> victory
 // settlement -> play again) and the staged ?shot= scenes used for the four
@@ -24,7 +25,7 @@ const boot = () => {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     // Zoom so roughly 1500 world units span a desktop frame; phones see less
     // width but keep the hero and the chips readable.
-    g.cam.zoom = (view.w < view.h ? Math.max(0.55, view.w / 760) : Math.max(0.42, Math.min(1.15, view.w / 1550))) * (g.cam.zoomF || 1);
+    g.cam.zoomF = g.cam.zoomF || 1;
   };
   addEventListener('resize', resize);
   resize();
@@ -33,9 +34,11 @@ const boot = () => {
     // First start reuses the menu world (scene already built) — rebuilding
     // the whole 3D scene here was the enter-game freeze on phones.
     if (g.screen !== 'menu' || g.stats.absorbed > 0 || g.playTime > 0) g = AV.newGame(seed);
-    else { const sp = AV.newGame(seed); g.player.x = sp.player.x; g.player.y = sp.player.y; g.cam.x = sp.cam.x; g.cam.y = sp.cam.y; g.camSet = false; }
+    else { const sp = AV.newGame(seed); g.player.x = sp.player.x; g.player.y = sp.player.y; g.cam.x = sp.cam.x; g.cam.y = sp.cam.y; g.camSet = false;
+      g.cam.pitch = 1.0472; g.cam.yaw = 0; g.cam.zoomF = 1; }
     window.__game = g;
-    g.screen = 'play';
+    g.screen = 'play'; g.statsOpen = false; g.cam.pitch = 1.0472; g.cam.yaw = 0; g.cam.zoomF = 1;
+    g.cam.x = g.player.x; g.cam.y = g.player.y; g.camSet = true;
     resize();
     audio.unlock();
     // Landscape-first: on touch devices ask for fullscreen landscape
@@ -65,7 +68,6 @@ const boot = () => {
       p.upgrades = new Set(['timber','fang','crystal','resin']);
       p.rewards = new Set(['bramble-vest', 'bramble-axe', 'resin-boots', 'fang-hook', 'glacier-edge', 'magma-cleaver']);
       p.weapon = 'magma-cleaver'; p.weaponLv = { 'magma-cleaver': { lv: 4, xp: 0 } };
-      g.floaters.push({ x: 2220, y: 1500, text: '🟨 ▲12/Lv 🔨钝', color: '#ffd166', big: true, t: 0.2, life: 2 });
       AV.refreshGates(g, null, null);
       p.hp = AV.maxHp(p) * 0.86;
       ['hearthollow', 'windmill', 'dawnspire'].forEach(id => g.stats.discovered.add(id));
@@ -169,6 +171,7 @@ const boot = () => {
     else if (g.screen === 'bag') { AV.drawHud(ctx, g, view); AV.drawBag(ctx, g, view); }
     else {
       AV.drawHud(ctx, g, view);
+      if (g.statsOpen && AV.drawStatsOverlay) AV.drawStatsOverlay(ctx, g, view);
       if (g.screen === 'paused') AV.drawPaused(ctx, g, view);
       if (g.screen === 'play') AV.drawTouch(ctx, g, view);
     }
@@ -194,11 +197,15 @@ const boot = () => {
 
     if (g.screen === 'menu') {
       g.time += dt;
-      // Slow pan across the meadow behind the title.
-      g.cam.x = 1500 + Math.sin(g.time * 0.07) * 420;
-      g.cam.y = 1780 + Math.cos(g.time * 0.05) * 160;
-      g.player.x = g.cam.x - 240; g.player.y = g.cam.y + 190; g.player.aim = -0.5;
+      // Title showcase: hero posed front and centre under a low cinematic camera.
+      const hp0 = g.player;
+      hp0.x = 820; hp0.y = 2500; hp0.vx = 0; hp0.vy = 0; hp0.scaleMult = 1;
+      hp0.aim = Math.PI / 2; hp0.angle = Math.PI / 2 + Math.sin(g.time * 0.7) * 0.07;
+      g.dayT = 0.42;
+      g.cam.yaw = 0; g.cam.pitch = 0.32; g.cam.menuMode = true;
+      g.cam.x = hp0.x; g.cam.y = hp0.y;
       if (input.consume('Enter') || input.consume('Space')) startRun();
+      g.cam.menuMode = true;
       canvas.onclick = e => {
         if (AV.touchButtonAt(e.clientX, e.clientY, view.w, view.h) === 'start') startRun();
       };
@@ -208,26 +215,50 @@ const boot = () => {
       if (input.hudAction) { const a = input.hudAction; input.hudAction = null;
         if (a === 'close') { if (g.bagDetail) g.bagDetail = false; else g.screen = 'play'; }
         else if (a === 'info') g.bagDetail = !g.bagDetail;
-        else if (a.startsWith('slot')) { const id = AV.ownedWeapons(g.player)[Number(a.slice(4))];
-          if (id) g.player.weapon = id; } }
+        else if (a.startsWith('slot')) {
+          const idx = Number(a.slice(4)), wid = AV.ownedWeapons(g.player)[idx];
+          const p = g.player;
+          if (wid) {
+            let sl = Number.isInteger(p.equipTargetSlot) ? p.equipTargetSlot : (p.activeSlot || 0);
+            if (sl < 0 || sl >= (p.unlockedSlots || 1)) sl = 0;
+            p.equip[sl] = wid; p.activeSlot = sl; p.weapon = wid; p.equipTargetSlot = null;
+            g.toast = { title: AV.weaponDef(wid).name, sub: `Equipped to Orbit Slot ${sl + 1}`, icon: AV.iconKeyForWeapon(wid), t: 0 };
+            g.screen = 'play';
+          }
+        } }
     } else if (g.screen === 'play') {
       canvas.onclick = null;
       if (input.hudAction) { const a = input.hudAction; input.hudAction = null;
-        if (a === 'bag') g.screen = 'bag';
+        if (a === 'bag') { g.screen = 'bag'; g.player.equipTargetSlot = g.player.activeSlot || 0; }
         else if (a === 'map') g.screen = 'map';
-        else if (a === 'trophy') g.toast = { title:`🏆 成就 ${AV.claimedBosses(g.player)}/15`,
-          sub:`⭐任务 ${g.questIdx}/18 · 📍地标 ${g.stats.discovered.size}/12 · ☾夜武器 ${g.player.nightWeapons?g.player.nightWeapons.size:0}/5`, t:0 };
-        else if (a === 'fish') { const p=g.player; p.attrs.VIT+=1; p.hp=Math.min(AV.maxHp(p),p.hp+12);
-          g.toast={title:'🎣 钓到鱼啦',sub:'♥ VIT+1 · 回血12',t:0}; }
-        else if (a === 'shop') g.toast = { title: '🏪 没商店', sub: '⚔️ 武器打 Boss / ☾ 夜守卫掉', t: 0 };
-        else if (a.startsWith('slot')) { const id = AV.ownedWeapons(g.player)[Number(a.slice(4))];
-          if (id) { g.player.weapon = id;
-            g.toast = { title: `${AV.qualityOf(id).icon} ${AV.weaponDef(id).icon} ${AV.weaponDef(id).name}`, sub: `Lv${AV.weaponLevel(g.player,id)}`, t: 0 }; } } }
-      else if (input.consume('KeyB') || input.consume('KeyI')) g.screen = 'bag';
-      else if (input.consume('KeyM')) g.screen = 'map';
-      else if (input.consume('KeyP') || input.consume('Escape')) g.screen = 'paused';
-      else if (input.consume('KeyN')) g.muted = audio.toggleMute();
-      else AV.update(g, input, dt, audio, view);
+        else if (a === 'pause') g.screen = 'paused';
+        else if (a === 'stats' || a === 'trophy') g.statsOpen = !g.statsOpen;
+        else if (a.startsWith('slot')) {
+          const sl = Number(a.slice(4)), p = g.player;
+          if (sl < (p.unlockedSlots || 1)) { p.activeSlot = sl; p.equipTargetSlot = sl; g.screen = 'bag'; }
+          else { const need = AV.SLOT_UNLOCK_KILLS[sl] || 0;
+            g.toast = { title: 'Locked Weapon Slot', sub: `Chop ${need} targets to unlock (${g.stats.chopped || 0}/${need})`, icon: 'lock', t: 0 }; }
+        } }
+      else if (g.statsOpen) {
+        g.time += dt;
+        if (input.consume('Escape') || input.consume('KeyC') || input.consume('KeyP') || input.consume('Space') || input.consume('Enter')) g.statsOpen = false;
+        canvas.onclick = e => {
+          // close button drawn at top-right of stats card, or click outside card
+          const w = view.w, h = view.h, cw = Math.min(560, w - 32), ch = Math.min(520, h - 40);
+          const cx = w / 2 - cw / 2, cy = h / 2 - ch / 2;
+          if (e.clientX < cx || e.clientX > cx + cw || e.clientY < cy || e.clientY > cy + ch ||
+              (e.clientX > cx + cw - 48 && e.clientY < cy + 48)) { g.statsOpen = false; canvas.onclick = null; }
+        };
+      }
+      else {
+        canvas.onclick = null;
+        if (input.consume('KeyB') || input.consume('KeyI')) { g.screen = 'bag'; g.player.equipTargetSlot = g.player.activeSlot || 0; }
+        else if (input.consume('KeyC')) g.statsOpen = true;
+        else if (input.consume('KeyM')) g.screen = 'map';
+        else if (input.consume('KeyP') || input.consume('Escape')) g.screen = 'paused';
+        else if (input.consume('KeyN')) g.muted = audio.toggleMute();
+        else AV.update(g, input, dt, audio, view);
+      }
     } else if (g.screen === 'map') {
       g.time += dt;
       if (input.consume('KeyM') || input.consume('Escape') || input.consume('Enter')) g.screen = 'play';
@@ -252,3 +283,4 @@ new Promise(res=>{const t0=Date.now();const chk=()=>{if(AV.drawWorld)return res(
   const L=document.getElementById('loading'); if(L && !AV.drawWorld) L.style.display='none';
   boot();
 });
+

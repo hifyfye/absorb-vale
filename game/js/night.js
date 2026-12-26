@@ -1,3 +1,4 @@
+
 // ABSORB VALE — night.js
 // Day/night rules + weapon quality tiers (white/blue/purple/gold).
 //
@@ -79,6 +80,21 @@ AV.WEAPONS = {
   'eclipse-cleaver':{ name: 'Eclipse Cleaver',icon: '🌑', quality: 'gold', type: 'smash',   home: 'ember',  counter: 'frost',  desc: 'eclipse burn, crits blast' },
 };
 AV.weaponDef = id => AV.WEAPONS[id || 'plain-axe'];
+AV.WEAPONS['iron-sword'] = { id:'iron-sword', name:'Iron Sword', icon:'⚔', quality:'white', type:'pierce', home:null, counter:null, desc:'Balanced piercing blade' };
+AV.WEAPONS['war-hammer'] = { id:'war-hammer', name:'War Hammer', icon:'🔨', quality:'white', type:'smash', home:null, counter:null, desc:'Heavy blunt crusher' };
+AV.WEAPONS['knight-axe'] = { id:'knight-axe', name:'Knight Axe', icon:'🪓', quality:'blue', type:'cut', home:null, counter:null, desc:'Forged knightly cleaver' };
+AV.weaponBase = wid => {
+  const wd = AV.weaponDef(wid);
+  if (wid === 'plain-axe' || wid === 'none' || !wid) return { base: 16, cd: 0.95 };
+  if (wid === 'iron-sword') return { base: 14, cd: 0.85 };
+  if (wid === 'war-hammer') return { base: 24, cd: 1.30 };
+  if (wid === 'knight-axe') return { base: 28, cd: 0.92 };
+  const q = wd.quality || 'white';
+  const qm = q === 'blue' ? 1.18 : q === 'purple' ? 1.36 : q === 'gold' ? 1.6 : 1.0;
+  const baseByType = wd.type === 'cut' ? 18 : wd.type === 'pierce' ? 15 : wd.type === 'smash' ? 26 : 15;
+  const cdByType = wd.type === 'cut' ? 0.95 : wd.type === 'pierce' ? 0.85 : wd.type === 'smash' ? 1.25 : 0.95;
+  return { base: Math.round(baseByType * qm), cd: cdByType };
+};
 AV.qualityOf = id => AV.QUALITY[AV.weaponDef(id).quality];
 AV.qualityMult = id => AV.qualityOf(id).mult;
 AV.hasWeapon = (p, id) => AV.hasReward(p, id) || !!(p.nightWeapons && p.nightWeapons.has(id));
@@ -106,7 +122,7 @@ AV.nightQuestFor = biomeId => AV.NIGHT_QUESTS.find(q => q.biome === biomeId);
 // fight, bite 12+3R, gain 20+6R. Staggers at 75/50/25% like a boss.
 AV.wardenStats = biomeId => {
   const R = AV.REGION_ORDER[biomeId] || 0;
-  return { hp: Math.round((420 + 260 * R) * 4.0), dmg: 12 + 3 * R, gain: 20 + 6 * R };
+  return { hp: Math.round((240 + 120 * R) * 2.2), dmg: 5 + 2 * R, gain: 14 + 4 * R };
 };
 
 // Spawn (or force) tonight's side quest. Returns the quest or null.
@@ -134,3 +150,4 @@ AV.endNightQuest = (g, silent) => {
   if (!silent) g.toast = { title: '☀ 天亮了', sub: '☾ 跑了，明晚再蹲', t: 0 };
   g.nightQuest = null;
 };
+

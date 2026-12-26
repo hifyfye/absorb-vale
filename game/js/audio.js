@@ -1,3 +1,4 @@
+
 // ABSORB VALE — audio.js
 // Every sound is synthesised with WebAudio: chop thock, absorb chime pitched
 // per attribute, quest fanfare, discovery bell, beast bite. No audio files.
@@ -40,3 +41,4 @@ AV.createAudio = () => {
     victory() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 0.4, 'triangle', 0.14), i * 140)); },
   };
 };
+

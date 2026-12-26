@@ -1,3 +1,4 @@
+
 // ABSORB VALE — config.js
 // Static design data: the six absorbable attributes, five biomes, twelve named
 // landmarks, the road network and the eighteen-quest chain. Every number shown
@@ -6,6 +7,16 @@
 const AV = window.AV = window.AV || {};
 
 AV.WORLD = { w: 5200, h: 3800 };
+// Playable area stops at the mountain rim; interior cliff massifs block movement too.
+AV.BOUND = 320;
+AV.CLIFFS = [
+  { x: 1560, y: 1250, r: 195, h: 25 },
+  { x: 2250, y: 1120, r: 175, h: 23 },
+  { x: 4250, y: 1300, r: 195, h: 26 },
+  { x: 3520, y: 2270, r: 200, h: 26 },
+  { x: 3120, y: 480,  r: 170, h: 24 },
+  { x: 540,  y: 3230, r: 180, h: 24 },
+];
 
 // Chop it, gain it: every harvestable and beast in the vale carries one of
 // these six attributes over its head. Cutting it down adds that attribute to
@@ -23,10 +34,10 @@ AV.attrById = id => AV.ATTRS.find(a => a.id === id);
 // Five biomes. Rects are tested in order; the meadow is the fallback heartland.
 AV.BIOMES = [
   { id: 'frost',  name: 'Frostmere',      x0: 2700, y0: 0,    x1: 5200, y1: 1050, ground: '#cfe6ef', ground2: '#b7d6e4', speck: '#ffffff', dark: '#8fb8c9' },
-  { id: 'pine',   name: 'Pinewood',       x0: 0,    y0: 0,    x1: 2050, y1: 1500, ground: '#3e6b46', ground2: '#35603d', speck: '#2c5233', dark: '#24452b' },
-  { id: 'marsh',  name: 'Sunken Marsh',   x0: 0,    y0: 2450, x1: 1900, y1: 3800, ground: '#4a6b5a', ground2: '#40604f', speck: '#5d8268', dark: '#2f4a3c' },
-  { id: 'ember',  name: 'Ember Badlands', x0: 3350, y0: 2050, x1: 5200, y1: 3800, ground: '#b4713f', ground2: '#a5653a', speck: '#8a4f2c', dark: '#6e3d22' },
-  { id: 'meadow', name: 'Verdant Meadow', x0: 0,    y0: 0,    x1: 5200, y1: 3800, ground: '#69a84f', ground2: '#5d9a45', speck: '#7cba5e', dark: '#4a7d38' },
+  { id: 'pine',   name: 'Pinewood',       x0: 0,    y0: 0,    x1: 2050, y1: 1500, ground: '#437f50', ground2: '#3a7146', speck: '#376e44', dark: '#2b5839' },
+  { id: 'marsh',  name: 'Sunken Marsh',   x0: 0,    y0: 2750, x1: 1900, y1: 3800, ground: '#4f7f6d', ground2: '#447160', speck: '#6b9a82', dark: '#345a4c' },
+  { id: 'ember',  name: 'Ember Badlands', x0: 3350, y0: 2050, x1: 5200, y1: 3800, ground: '#c07c48', ground2: '#b06d3f', speck: '#995a32', dark: '#7a4527' },
+{ id: 'meadow', name: 'Verdant Meadow', x0: 0, y0: 0, x1: 5200, y1: 3800, ground: '#74c64b', ground2: '#6cc047', speck: '#a2de7a', dark: '#569a44' },
 ];
 AV.biomeAt = (x, y) => AV.BIOMES.find(b => x >= b.x0 && x < b.x1 && y >= b.y0 && y < b.y1) || AV.BIOMES[4];
 
@@ -92,22 +103,22 @@ AV.QUESTS = [
 // Harvestable / beast archetypes. `attr` is what floats over its head and what
 // the player absorbs; `gain` is the attribute points one kill pays.
 AV.KINDS = {
-  oak:      { label: 'Oak',          attr: 'STR', gain: 2, hp: 30,  r: 26 },
-  pine:     { label: 'Pine',         attr: 'STR', gain: 2, hp: 26,  r: 24 },
-  deadtree: { label: 'Ember Tree',   attr: 'STR', gain: 3, hp: 40,  r: 24 },
-  herb:     { label: 'Heart Herb',   attr: 'VIT', gain: 2, hp: 10,  r: 16 },
-  cactus:   { label: 'Sun Cactus',   attr: 'VIT', gain: 3, hp: 24,  r: 20 },
-  boar:     { label: 'Meadow Boar',  attr: 'VIT', gain: 3, hp: 55,  r: 24, beast: true, dmg: 8,  speed: 95 },
-  wolf:     { label: 'Pine Wolf',    attr: 'SPD', gain: 3, hp: 45,  r: 22, beast: true, dmg: 9,  speed: 150 },
-  frostwolf:{ label: 'Frost Wolf',   attr: 'SPD', gain: 4, hp: 65,  r: 22, beast: true, dmg: 12, speed: 165 },
-  marshbeast:{ label: 'Marsh Lurker',attr: 'SPD', gain: 4, hp: 80,  r: 26, beast: true, dmg: 13, speed: 120 },
-  stone:    { label: 'Standing Stone', attr: 'ARM', gain: 2, hp: 45, r: 24 },
-  ore:      { label: 'Ember Ore',    attr: 'ARM', gain: 3, hp: 55,  r: 22 },
-  iceshard: { label: 'Ice Shard',    attr: 'ARM', gain: 3, hp: 40,  r: 20 },
-  crystal:  { label: 'Vale Crystal', attr: 'MAG', gain: 3, hp: 35,  r: 20 },
-  shroom:   { label: 'Glow Shroom',  attr: 'MAG', gain: 2, hp: 12,  r: 16 },
-  imp:      { label: 'Ember Imp',    attr: 'MAG', gain: 4, hp: 50,  r: 20, beast: true, dmg: 11, speed: 135 },
-  clover:   { label: 'Golden Clover',attr: 'LUK', gain: 3, hp: 8,   r: 15 },
+  oak:      { label: 'Oak',          attr: 'STR', gain: 2, hp: 38,  r: 26 },
+  pine:     { label: 'Pine',         attr: 'STR', gain: 2, hp: 42,  r: 24 },
+  deadtree: { label: 'Ember Tree',   attr: 'STR', gain: 3, hp: 46,  r: 24 },
+  herb:     { label: 'Heart Herb',   attr: 'VIT', gain: 2, hp: 22,   r: 16 },
+  cactus:   { label: 'Sun Cactus',   attr: 'VIT', gain: 3, hp: 44,  r: 20 },
+  boar:     { label: 'Meadow Boar',  attr: 'VIT', gain: 3, hp: 88,  r: 24, beast: true, dmg: 6,  speed: 82 },
+  wolf:     { label: 'Pine Wolf',    attr: 'SPD', gain: 3, hp: 78,  r: 22, beast: true, dmg: 8,  speed: 104 },
+  frostwolf:{ label: 'Frost Wolf',   attr: 'SPD', gain: 4, hp: 102,  r: 22, beast: true, dmg: 9,  speed: 118 },
+  marshbeast:{ label: 'Marsh Lurker',attr: 'SPD', gain: 4, hp: 110,  r: 26, beast: true, dmg: 9,  speed: 74 },
+  stone:    { label: 'Standing Stone', attr: 'ARM', gain: 2, hp: 52, r: 24 },
+  ore:      { label: 'Ember Ore',    attr: 'ARM', gain: 3, hp: 56,  r: 22 },
+  iceshard: { label: 'Ice Shard',    attr: 'ARM', gain: 3, hp: 54,  r: 20 },
+  crystal:  { label: 'Vale Crystal', attr: 'MAG', gain: 3, hp: 54,  r: 20 },
+  shroom:   { label: 'Glow Shroom',  attr: 'MAG', gain: 2, hp: 22,  r: 16 },
+  imp:      { label: 'Ember Imp',    attr: 'MAG', gain: 4, hp: 112,  r: 20, beast: true, dmg: 10,  speed: 98 },
+  clover:   { label: 'Golden Clover',attr: 'LUK', gain: 3, hp: 20,   r: 15 },
 };
 
 // Fixed spawn counts per biome — the title count is this table summed, and
@@ -127,6 +138,80 @@ AV.SPAWNS = [
 ];
 AV.TOTAL_SPAWNS = AV.SPAWNS.reduce((s, r) => s + r[2], 0); // 379
 
+// The Vale River: snowmelt from Frostmere, past Dawnspire, down to the
+// marsh dock. Terrain carves a valley along it, roads bridge it, and the
+// minimap draws the same polyline so navigation reads like a real map.
+AV.RIVER = [[4520,180],[3980,520],[3520,900],[3120,1280],[2820,1680],[2520,2080],[2180,2420],[1820,2720],[1420,3000],[1020,3260],[560,3560],[180,3780]];
 AV.TITLE = 'ABSORB VALE';
 AV.TAGLINE = 'AIM THE HOOK · DEVOUR BY DAY · HUNT BY NIGHT';
 AV.COUNTS = '5 REGIONS · 15 BOSSES · ⏱39 MIN · 🔨🪓🎯 TYPES · ⬜🟦🟪🟨 ▲GROWTH';
+
+
+
+// ---- BUTCHER HERO STATTYPE & BALANCE TABLES (reverse-engineered reference) ----
+AV.STAT_META = {
+  hp:       { icon: 'heart',  label: '生命上限', color: '#ff6b78' },
+  regen:    { icon: 'regen',  label: '每秒回血', color: '#6cf07a' },
+  cut:      { icon: 'axe',    label: '砍击伤害', color: '#ffd27a' },
+  pierce:   { icon: 'sword',  label: '穿刺伤害', color: '#bfe3ff' },
+  smash:    { icon: 'hammer', label: '钝器伤害', color: '#e2d6ff' },
+  def:      { icon: 'shield', label: '防御',     color: '#8fd0ff' },
+  critCh:   { icon: 'star',   label: '暴击率',   color: '#ffd43b' },
+  lifesteal:{ icon: 'flame',  label: '吸血',     color: '#ff7b9c' },
+  moveSpd:  { icon: 'boot',   label: '移速',     color: '#ffd9a8' },
+};
+AV.RW_HP   = [5, 12, 28, 65, 150];
+AV.RW_ATK  = [1, 2, 5, 12, 30];
+AV.RW_REG  = [0.5, 1, 2, 4, 8];
+
+// Three damage schools matching official ArmorConfig tiers (+0.9/+0.5/0/-0.2/-0.5/-0.9)
+AV.resFor = (kind, isBoss) => {
+  if (kind === 'stone' || kind === 'ore') return { cut: 0.5, pierce: 0, smash: -0.5 };
+  if (kind === 'crystal' || kind === 'iceshard') return { cut: 0.5, pierce: -0.5, smash: 0 };
+  if (kind === 'herb' || kind === 'shroom') return { cut: -0.2, pierce: 0, smash: 0 };
+  if (kind === 'boar') return { cut: 0.5, pierce: -0.5, smash: 0.2 };
+  if (kind === 'wolf') return { cut: -0.5, pierce: 0.2, smash: 0 };
+  if (kind === 'frostwolf') return { cut: 0.5, pierce: 0, smash: -0.5 };
+  if (kind === 'marshbeast') return { cut: 0, pierce: -0.5, smash: 0.5 };
+  if (kind === 'imp') return { cut: -0.5, pierce: 0.5, smash: 0 };
+  if (isBoss) return { cut: 0.2, pierce: 0.2, smash: -0.2 };
+  return { cut: 0, pierce: 0, smash: 0 };
+};
+
+// Official reward tiers: 砍什么涨什么 (flat StatRewards)
+AV.makeReward = (kind, beast, isBoss, R, rand) => {
+  R = Math.max(0, Math.min(4, R | 0));
+  rand = rand === undefined ? Math.random() : rand;
+  if (isBoss) return R % 2 ? { stat: 'cut', val: AV.RW_ATK[R] * 5 } : { stat: 'hp', val: AV.RW_HP[R] * 8 };
+  if (!beast) {
+    if (rand < 0.55) return { stat: 'hp', val: AV.RW_HP[R] * (rand < 0.15 ? 2 : 1) };
+    if (rand < 0.92) {
+      const st = kind === 'oak' || kind === 'pine' || kind === 'deadtree' ? 'cut' : (kind === 'stone' || kind === 'ore') ? 'smash' : 'pierce';
+      return { stat: st, val: AV.RW_ATK[R] };
+    }
+    return { stat: 'regen', val: AV.RW_REG[R] };
+  }
+  if (rand < 0.42) return { stat: 'hp', val: Math.round(AV.RW_HP[R] * 1.4) };
+  if (rand < 0.78) {
+    const st = (kind === 'boar' || kind === 'marshbeast') ? 'pierce' : (kind === 'wolf' || kind === 'imp') ? 'cut' : 'smash';
+    return { stat: st, val: AV.RW_ATK[R] };
+  }
+  if (rand < 0.88) return { stat: 'regen', val: AV.RW_REG[R] };
+  if (R >= 1 && rand < 0.94) return { stat: 'critCh', val: 1 };
+  return { stat: 'hp', val: AV.RW_HP[R] * 3 };
+};
+
+AV.SPAWN_CAMP = { x: 820, y: 2500 };
+AV.HEAL_SPRINGS = [
+  { x: 765, y: 2405, r: 56, main: true, name: 'Camp Spring' },
+  { x: 960,  y: 860,  r: 60, main: false, name: 'Pinewatch Spring' },
+  { x: 4120, y: 760,  r: 60, main: false, name: 'Frost Spring' },
+  { x: 2350, y: 1470, r: 60, main: false, name: 'Crossroads Spring' },
+];
+AV.inHealSpring = (x, y) => {
+  for (const s of AV.HEAL_SPRINGS) if (Math.hypot(x - s.x, y - s.y) < s.r) return s;
+  return null;
+};
+
+AV.SLOT_UNLOCK_KILLS = [0, 8, 25, 60];
+AV.SLOT_GIFT_WEAPONS = ['plain-axe', 'iron-sword', 'war-hammer', 'knight-axe'];

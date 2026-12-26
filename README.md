@@ -117,10 +117,14 @@ Touch devices get a virtual stick plus CHOP / HOOK / CART buttons.
   region; the 5 night weapons sit one tier above their region's boss
   weapon (Starfall 🟦, Nightfang 🟪, Moonbell 🟪, Aurora 🟨,
   Eclipse 🟨). The bag splits DPS by type with big numbers.
-- **A dressed 3D vale** — rolling heightfield terrain with textured biome
-  tiles, reflective ponds with ripple rings and reeds, snow-capped border
-  mountains, and exactly 1500 ambient decor pieces (grass, flowers, bushes,
-  rocks, mushrooms, stumps, roadside lanterns and signposts). Landmarks
+- **A dressed 3D vale** — FBM heightfield terrain with blended biome
+  transitions, slope rock, patchwork fields and a carved river valley:
+  the Vale River runs Frostmere → Dawnspire → marsh dock with animated
+  water, sandy banks and 6 plank bridges where roads cross it. Roads are
+  smooth curved cobble ribbons hugging the terrain. 1059 clustered
+  background forest trees, 300 rocks and 2600 grass tufts (instanced,
+  per-instance colour, real sun shadows) dress the 1500 ambient decor
+  pieces; landmark plazas have crates and barrels. Landmarks
   have lit cross-frame windows, flower boxes, chimneys with smoke, flags
   and banners; beasts differ by species (boar mohawk and tusks, wolf mane,
   marsh glow-spots, imp wings and horns); the hero has a face, hair,
@@ -171,5 +175,5 @@ Screenshots in `screenshots/` are real renders of this code
 
 ## Credits / vendored assets (offline, no network loads)
 - Three.js r160 + GLTFLoader — MIT, `game/vendor/three.module.min.js`, `game/vendor/gltf-loader.min.js`
-- Low-poly GLB models — Kenney (kenney.nl) Mini Characters / Nature Kit / Space Kit and Quaternius Animated Monsters, CC0 1.0, vendored base64 in `game/vendor/models.min.js` (hero texture embedded)
+- Low-poly GLB models — KayKit Knight hero and Quaternius (quaternius.com) animated monsters / ultimate monsters / medieval village, all CC0 1.0, vendored base64 in `game/vendor/models.min.js`
 - HUD icons — Lucide (lucide.dev), ISC license, vendored path data in `game/vendor/icons.min.js`

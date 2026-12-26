@@ -9,18 +9,17 @@ an ELITE, a BOSS and a LORD (15 bosses, linear difficulty ladder); devouring
 them pays 15 permanent rewards — gear, region-attuned weapons and skills.
 
 ## Shown in the screenshots
-- **1-cover** — GIANT THORNBACK hero aiming the hook range ring + pointer at
-  the crowned VERDANT LORD (boss bar, nameplate, reward line), east road to
-  Dawnspire Tower, attribute panel POWER 242, 🟨 ▲12/Lv 🔨钝 Magma Cleaver
-  equipped (quality tray + weapon line), ☀ clock pill, compass, minimap
-  with region borders, QUEST 5/18 — map, character, route, landmark,
-  task, boss, weapon tier and traversal in one frame
+- **1-cover** — menu over the live 3D vale: KayKit Knight hero front and
+  centre facing the camera, village, forest, rocks and pond behind,
+  title + 15 bosses / 5 regions / 12 landmarks / 18 quests line and the
+  start button — character, world and content counts in one frame
 - **2-map** — the full Map of the Vale: 5 labelled regions with dashed
   coloured borders, 15 boss skulls named (gold crowns = reward claimed),
   road network, landmarks, power-gate markers, quest 11/18 line
-- **3-night** — Frostmere at night in snowfall: ☾ AURORA WARDEN side quest
-  live (warden plate 🟨 🌌 Aurora Edge, HP bar, HUD ☾ pill with distance +
-  dawn countdown), 🟪 Glacier Edge equipped, POWER 306 panel, QUEST 13/18
+- **3-night** — Frostmere snowfields and river bridge with the Aurora
+  Warden night side quest live (warden plate, gold Aurora Edge, dawn
+  countdown), attribute chips and HP bars over the beasts, minimap and
+  weapon slots up
 - **4-victory** — settlement closing the loop: 18 quests, 214 chopped,
   37 beasts, 349 points absorbed, 12/12 landmarks, level 19, total power
   409 (uncapped), ELDER THORNBACK form, 12/12 material upgrades, final

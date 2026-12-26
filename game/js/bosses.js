@@ -1,3 +1,4 @@
+
 // ABSORB VALE — bosses.js
 // Five regions, fifteen named bosses: every biome is ruled by an ELITE, a
 // BOSS and a LORD. Killing one pays a permanent reward that really changes
@@ -29,7 +30,7 @@ AV.BOSS_TIERS = {
 AV.BOSSES = [
   // ---- Verdant Meadow (heartland, no gate) ----
   { id: 'meadow-elite', biome: 'meadow', tier: 'elite', kind: 'boar', name: 'Brambleback',
-    x: 1420, y: 2260, attr: 'VIT', speed: 105, r: 34,
+    x: 1580, y: 2440, attr: 'VIT', speed: 105, r: 34,
     reward: { type: 'gear', id: 'bramble-vest', name: 'Bramble Vest', icon: '⛨',
       desc: 'bites hurt 4 less, +10 ARM', attrBonus: { ARM: 10 } } },
   { id: 'meadow-boss', biome: 'meadow', tier: 'boss', kind: 'boar', name: 'Old Tusk King',
@@ -55,7 +56,7 @@ AV.BOSSES = [
       desc: 'hook recharges 45% faster, +10% move speed' } },
   // ---- Sunken Marsh (gate 115) ----
   { id: 'marsh-elite', biome: 'marsh', tier: 'elite', kind: 'marshbeast', name: 'Lantern Lurker',
-    x: 560, y: 2920, attr: 'MAG', speed: 128, r: 36,
+    x: 240, y: 3130, attr: 'MAG', speed: 128, r: 36,
     reward: { type: 'gear', id: 'lantern-charm', name: 'Lantern Charm', icon: '☘',
       desc: '+15 LUK, +8% crit', attrBonus: { LUK: 15 } } },
   { id: 'marsh-boss', biome: 'marsh', tier: 'boss', kind: 'marshbeast', name: 'Bell Drowner',
@@ -101,10 +102,12 @@ AV.BOSSES.forEach(b => {
   b.difficulty = D;
   b.recommendedPower = 55 + 14 * D;
   b.targetSec = { elite: 30, boss: 55, lord: 90 }[b.tier];
-  b.hp = Math.round((300 + 95 * D + 80 * AV.TIER_ORDER[b.tier])
-    * { elite: 3.6, boss: 5.6, lord: 7.6 }[b.tier]);
-  b.dmg = Math.round(8 + 1.6 * D);
-  b.gain = 11 + 2 * D + 5 * AV.TIER_ORDER[b.tier];
+  // Balance pass (reference: Devour Idle / Butcher Hero pacing — a fresh
+  // hero kills early bosses in seconds, then the ladder climbs per region).
+  b.hp = Math.round((80 + 70 * D + 45 * AV.TIER_ORDER[b.tier])
+    * { elite: 2.2, boss: 3.2, lord: 4.4 }[b.tier]);
+  b.dmg = Math.round(4 + 1.0 * D);
+  b.gain = 9 + 2 * D + 4 * AV.TIER_ORDER[b.tier];
   b.oneTime = b.tier !== 'lord'; // elites+bosses live once; lords are farmable
   b.respawn = b.oneTime ? Infinity : 420;
 });
@@ -181,14 +184,11 @@ AV.bestWeaponFor = (p, biomeId) => {
 // waiting is a choice, not a mystery. startRespawn stamps the total so
 // the charge bar/ring can show real progress.
 AV.respawnFor = e => {
-  if (e.boss) { const b = AV.bossById(e.bossId); return b ? b.respawn : Infinity; }
-  const region = AV.REGION_ORDER[AV.biomeAt(e.homeX, e.homeY).id] || 0;
-  if (e.beast) return 60 + region * 15;
-  if (e.kind === 'clover') return 180;
-  const rarity = AV.rarityOf(e);
-  if (rarity === 'purple' || rarity === 'gold') return 120;
-  if (rarity === 'blue') return 75;
-  return 45;
+  if (e.boss) return e.tier === 'elite' ? 90 : e.tier === 'boss' ? 150 : 240;
+  if (e.nightWarden) return 180;
+  if (e.beast) return 40;
+  if (e.rarity === 'purple' || e.rarity === 'gold') return 70;
+  return 35;
 };
 AV.startRespawn = e => {
   e.respawnT = AV.respawnFor(e);
@@ -255,3 +255,4 @@ AV.grantFarmXp = (p, e) => {
   }
   return ups;
 };
+

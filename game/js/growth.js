@@ -1,3 +1,4 @@
+
 // ABSORB VALE — growth.js
 // Target-time planning, danger heat, weapon types and rarity growth slopes.
 // The vale is paced like a short idle-RPG season: the first region is a
@@ -78,3 +79,4 @@ AV.rarityOf = e => {
   }
   return AV.KIND_RARITY[e.kind] || 'common';
 };
+

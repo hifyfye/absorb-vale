@@ -1,3 +1,4 @@
+
 // ABSORB VALE — input.js
 // Keyboard + mouse + touch. Desktop is the judged form (WASD/arrows, mouse
 // aim, click or SPACE to swing); touch gets a virtual stick and big CHOP /
@@ -21,30 +22,43 @@ AV.createInput = canvas => {
   addEventListener('keydown', e => {
     if (!input.keys[e.code]) input.pressed[e.code] = true;
     input.keys[e.code] = true;
-    if (e.code === 'KeyF') input.hookAimHeld = true;
+    if (e.code === 'KeyF') { /* hook disabled in Butcher Hero mode */ }
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
   });
   addEventListener('keyup', e => {
     input.keys[e.code] = false;
-    if (e.code === 'KeyF' && input.hookAimHeld) { input.hookAimHeld = false; input.hookReleased = true; }
+    
   });
-  canvas.addEventListener('mousemove', e => { input.mouseX = e.clientX; input.mouseY = e.clientY; });
+  canvas.addEventListener('mousemove', e => {
+    input.mouseX = e.clientX; input.mouseY = e.clientY;
+    if (input.stick && input.stick.mouse) {
+      let dx = (e.clientX - input.stick.ox) / 55, dy = (e.clientY - input.stick.oy) / 55;
+      const m = Math.hypot(dx, dy); if (m > 1) { dx /= m; dy /= m; }
+      input.stick.dx = dx; input.stick.dy = dy;
+      input.stick.x = input.stick.ox + dx * 55; input.stick.y = input.stick.oy + dy * 55;
+    }
+  });
   canvas.addEventListener('mousedown', e => {
     input.mouseX = e.clientX; input.mouseY = e.clientY;
+    // Menu start button: hit-test on mousedown itself, not only via the
+    // per-frame canvas.onclick binding, so a click always starts the run.
+    if (window.__game && window.__game.screen === 'menu'
+        && AV.touchButtonAt(e.clientX, e.clientY, canvas.clientWidth, canvas.clientHeight) === 'start') {
+      input.pressed.Enter = true; return;
+    }
     const hb = AV.hudButtonAt && AV.hudButtonAt(e.clientX, e.clientY,
       { w: canvas.clientWidth, h: canvas.clientHeight }, window.__game);
     if (hb && window.__game && window.__game.screen !== 'menu') {
       input.hudAction = hb; return;
     }
-    if (e.button === 2) { input.rightPressed = true; input.hookAimHeld = true; }
-    else input.mouseDown = true;
+    if (e.button === 0 && window.__game && window.__game.screen === 'play' && !window.__game.statsOpen) {
+      input.stick = { ox: e.clientX, oy: e.clientY, dx: 0, dy: 0, mouse: true };
+    }
   });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   addEventListener('mouseup', e => {
     input.mouseDown = false;
-    if (e.button === 2 && input.hookAimHeld && !input.keys.KeyF) {
-      input.hookAimHeld = false; input.hookReleased = true;
-    }
+    if (input.stick && input.stick.mouse) input.stick = null;
   });
   addEventListener('wheel', e => { input.wheelDelta = e.deltaY; }, { passive: true });
 
@@ -70,13 +84,10 @@ AV.createInput = canvas => {
         input.hookDrag={cx,cy,dx:0,dy:-1,mag:0.72};
         touches.set(t.identifier, 'hook');
       }
-      else if (btn === 'start') { input.pressed.Enter = true; touches.set(t.identifier, 'start'); }
+      else if (btn === 'start' && window.__game && window.__game.screen === 'menu') { input.pressed.Enter = true; touches.set(t.identifier, 'start'); }
       else { touches.set(t.identifier, 'stick');
-        const L=AV.uiLayout({w:canvas.clientWidth,h:canvas.clientHeight});
-        const nearJoy = Math.hypot(t.clientX-L.joy.x, t.clientY-L.joy.y) < L.joy.r*1.7;
-        input.stick = { ox: nearJoy?L.joy.x:t.clientX, oy: nearJoy?L.joy.y:t.clientY, dx: 0, dy: 0 };
-        if (nearJoy) { let dx=(t.clientX-L.joy.x)/55, dy=(t.clientY-L.joy.y)/55;
-          const m=Math.hypot(dx,dy); if(m>1){dx/=m;dy/=m;} input.stick.dx=dx; input.stick.dy=dy; } }
+        // floating joystick: hidden until the thumb lands, then spawns right under it (whole map draggable)
+        if (!input.stick) input.stick = { ox: t.clientX, oy: t.clientY, dx: 0, dy: 0 }; }
     }
   }, { passive: false });
   canvas.addEventListener('touchmove', e => {
@@ -116,10 +127,8 @@ AV.createInput = canvas => {
 
 // Shared touch-button geometry (HUD draws exactly these circles).
 AV.touchButtonAt = (x, y, w, h) => {
-  const L = AV.uiLayout({ w, h });
-  if (Math.hypot(x - L.chop.x, y - L.chop.y) < L.chop.r + 6) return 'chop';
-  if (Math.hypot(x - L.cart.x, y - L.cart.y) < L.cart.r + 6) return 'mount';
-  if (Math.hypot(x - L.hook.x, y - L.hook.y) < L.hook.r + 8) return 'hook';
-  if (Math.abs(x - w / 2) < 190 && Math.abs(y - h * (h < 540 ? 0.8 : 0.72)) < 42) return 'start';
+  if (AV.menuButton) { const B = AV.menuButton({ w, h });
+    if (Math.abs(x - B.x) < B.w / 2 + 12 && Math.abs(y - B.y) < B.h / 2 + 12) return 'start'; }
   return null;
 };
+
