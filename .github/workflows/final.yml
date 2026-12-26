@@ -1,0 +1,34 @@
+name: Final screenshots sync
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sync zip contents
+        run: |
+          set -eux
+          curl -fL "https://muse.ai/files/1569862519532929/1677856727442207/vi95k34zfwbf6nduyapcxrjr/absorb-vale-final2-repo.zip" -o /tmp/repo.zip
+          rm -rf /tmp/unzipped
+          mkdir -p /tmp/unzipped
+          unzip -o /tmp/repo.zip -d /tmp/unzipped
+          find /tmp/unzipped -maxdepth 2 -print
+          src=/tmp/unzipped
+          if [ -z "$(find /tmp/unzipped -maxdepth 1 -type f -print -quit)" ]; then
+            count=$(find /tmp/unzipped -mindepth 1 -maxdepth 1 -type d | wc -l)
+            if [ "$count" -eq 1 ]; then
+              src=$(find /tmp/unzipped -mindepth 1 -maxdepth 1 -type d)
+            fi
+          fi
+          rsync -a --exclude='.git/' --exclude='__MACOSX/' --exclude='.DS_Store' --exclude='.github/workflows/final.yml' "$src"/ ./
+          rm -f screenshots/2-map.jpg screenshots/3-night.jpg screenshots/4-victory.jpg .github/workflows/final.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git status --short
+          git commit -m "Final screenshots"
+          git push origin HEAD:main
